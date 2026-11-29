@@ -56,14 +56,15 @@ interface Ripple {
   alpha: number;
 }
 
+interface RiverRock { x: number; y: number; r: number; tilt: number; }
+
 interface GameConfig {
   canvas: HTMLCanvasElement;
 }
 
 // ---------- Constants ----------
-const RIVER_WIDTH_RATIO = 0.6;
 const BANK_WIDTH_RATIO = 0.2;
-const DRIFT_SPEED = 0.35;
+const DRIFT_SPEED = 2.05;
 const FISHING_SPOT_DURATION = 8000;
 const FESTIVAL_INTERVAL = 180000; // 3 min
 const FESTIVAL_DURATION = 60000;  // 1 min
@@ -89,7 +90,7 @@ const WAVE_MESSAGES = [
   'hums a quiet tune',
   'releases a paper boat',
   'points at something sparkling underwater',
-  'settles deeper into their tube',
+  'rests their paddle across the gunwales',
   'offers you a snack',
 ];
 
@@ -208,6 +209,83 @@ class CozyAudio {
   }
 }
 
+function oval(ctx: CanvasRenderingContext2D,x: number,y: number,rx: number,ry: number,fill: string,angle=0) {
+  ctx.fillStyle=fill;
+  ctx.beginPath();ctx.ellipse(x,y,rx,ry,angle,0,Math.PI*2);ctx.fill();
+}
+
+function canoe(ctx: CanvasRenderingContext2D, phase: number, wake: number, trim = '#df8863') {
+  const hull = () => {
+    ctx.beginPath();ctx.moveTo(0,-44);
+    ctx.bezierCurveTo(24,-27,23,27,0,43);
+    ctx.bezierCurveTo(-23,27,-24,-27,0,-44);ctx.closePath();
+  };
+  ctx.lineJoin='round';
+  for(let i=0;i<4;i++){
+    const y=25+i*8, spread=10+i*3;
+    ctx.strokeStyle='rgba(218,249,220,'+(.12+wake*.16-i*.019)+')';
+    ctx.lineWidth=1.6;
+    ctx.beginPath();ctx.moveTo(-spread,y-3);ctx.quadraticCurveTo(0,y+20+Math.sin(phase+i)*2,spread,y-3);ctx.stroke();
+  }
+  oval(ctx,1,9,22,36,'#062e4054');
+  const wood=ctx.createLinearGradient(-17,0,18,0);
+  wood.addColorStop(0,'#813e3c');wood.addColorStop(.24,trim);wood.addColorStop(.63,'#edaf77');wood.addColorStop(1,'#864b3a');
+  hull();ctx.fillStyle=wood;ctx.fill();ctx.strokeStyle='#ffe4ac';ctx.lineWidth=2.8;ctx.stroke();
+
+  ctx.beginPath();ctx.moveTo(0,-35);
+  ctx.bezierCurveTo(16,-20,15,22,0,34);
+  ctx.bezierCurveTo(-15,22,-16,-20,0,-35);ctx.closePath();
+  ctx.fillStyle='#653e3d';ctx.fill();
+  ctx.save();ctx.clip();
+  for(let y=-34;y<36;y+=7){
+    ctx.fillStyle=y%2?'#9a6653':'#b68466';
+    ctx.fillRect(-16,y,32,5.8);
+  }
+  ctx.restore();
+  ctx.fillStyle='#e0a776';ctx.fillRect(-13,-10,26,4);ctx.fillRect(-12,13,24,5);
+  oval(ctx,1,-22,7.8,6.4,'#d0a178');
+  ctx.strokeStyle='#73534a';ctx.lineWidth=1.2;
+  ctx.beginPath();ctx.moveTo(-5,-24);ctx.lineTo(7,-18);ctx.moveTo(5,-26);ctx.lineTo(-5,-18);ctx.stroke();
+  oval(ctx,0,2,10.1,12.2,'#e9ad58');
+  oval(ctx,-2,-1,6.1,5.5,'#ffcb6b');
+  oval(ctx,0,-8,7.7,6.8,'#d6a279');
+  oval(ctx,0,-10,9.4,6.1,'#4a554c');
+  oval(ctx,-1,-12,6.3,3.8,'#66776b');
+  ctx.save();ctx.translate(0,3);ctx.rotate(.24+Math.sin(phase)*(.29+wake*.28));
+  ctx.strokeStyle='#efcd94';ctx.lineWidth=2.1;ctx.beginPath();ctx.moveTo(-25,-1);ctx.lineTo(25,1);ctx.stroke();
+  for(const side of [-1,1]){
+    oval(ctx,side*26,side*.75,7,3.2,'#e4b778',side*.03);
+    oval(ctx,side*27,side*.75,4.2,1.7,'#f6d7a4');
+  }
+  ctx.restore();
+}
+
+function keepsake(ctx: CanvasRenderingContext2D, name: string) {
+  if(name==='River Lily'){
+    oval(ctx,0,4,10,6,'#77a56b',-.2);
+    for(let i=0;i<6;i++)oval(ctx,Math.cos(i)*5,Math.sin(i)*3,5,2.6,'#f1b4b8',i);
+    oval(ctx,0,-1,2.4,2,'#f3d172');return;
+  }
+  if(name==='Old Bottle'){
+    ctx.rotate(-.35);ctx.fillStyle='#92ccbc';ctx.beginPath();ctx.roundRect(-6,-4,12,16,4);ctx.fill();
+    ctx.fillRect(-2,-11,4,8);
+    ctx.fillStyle='#d5a66e';ctx.fillRect(-3,-13,6,4);
+    ctx.fillStyle='#f1d8ad';ctx.fillRect(-5,1,10,4);return;
+  }
+  if(name==='Smooth Pebble'||name==='Seashell'){
+    oval(ctx,0,0,10,6,name==='Seashell'?'#f3d4ab':'#b5b5a2',-.28);
+    oval(ctx,-2,-2,5,2.5,'#f9e5bfac',-.28);return;
+  }
+  if(name==='Driftwood'){
+    ctx.rotate(-.22);ctx.fillStyle='#b98357';ctx.beginPath();ctx.roundRect(-11,-4,22,8,4);ctx.fill();
+    oval(ctx,8,0,3.5,3.2,'#e2b27d');return;
+  }
+  const rare=name==='Golden Koi Scale';
+  ctx.fillStyle=rare?'#f9d381':'#9de0d7';ctx.strokeStyle='#e1f6d9';ctx.lineWidth=1.4;
+  ctx.beginPath();ctx.moveTo(-9,-5);ctx.lineTo(4,-8);ctx.lineTo(9,-3);ctx.lineTo(5,7);ctx.lineTo(-5,7);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.beginPath();ctx.moveTo(-5,-3);ctx.lineTo(2,-5);ctx.lineTo(3,4);ctx.stroke();
+}
+
 // ---------- Main Engine ----------
 export class DriftlineGame {
   private canvas: HTMLCanvasElement;
@@ -225,7 +303,10 @@ export class DriftlineGame {
   // Player
   private playerX = 0;
   private playerY = 0;
-  private playerHue = 200;
+  private boatLean = 0;
+  private paddleUntil = 0;
+  private paddlePower = 0;
+  private scrapeUntil = 0;
   private targetX = 0;
   private targetY = 0;
   private bobPhase = 0;
@@ -237,6 +318,9 @@ export class DriftlineGame {
   private lanterns: Lantern[] = [];
   private fishes: Fish[] = [];
   private ripples: Ripple[] = [];
+  private rocks: RiverRock[] = [];
+  private flow = DRIFT_SPEED;
+  private rapid = 0;
   private riverSeed = Math.floor(Math.random() * 100000);
   private rng = mulberry32(this.riverSeed);
   private worldOffset = 0;
@@ -304,12 +388,14 @@ export class DriftlineGame {
   private resize() {
     this.w = this.canvas.clientWidth || window.innerWidth;
     this.h = this.canvas.clientHeight || window.innerHeight;
-    this.canvas.width = this.w * devicePixelRatio;
-    this.canvas.height = this.h * devicePixelRatio;
-    this.ctx.scale(devicePixelRatio, devicePixelRatio);
+    const ratio = Math.min(2,devicePixelRatio || 1);
+    this.canvas.width = this.w * ratio;
+    this.canvas.height = this.h * ratio;
+    this.ctx.scale(ratio, ratio);
 
     this.riverLeft = this.w * BANK_WIDTH_RATIO;
     this.riverRight = this.w * (1 - BANK_WIDTH_RATIO);
+    for (const rock of this.rocks) rock.x = Math.max(this.riverLeft+22,Math.min(this.riverRight-22,rock.x));
 
     if (this.playerX === 0) {
       this.playerX = this.w / 2;
@@ -317,6 +403,8 @@ export class DriftlineGame {
       this.targetX = this.playerX;
       this.targetY = this.playerY;
     }
+    this.playerX=Math.max(this.riverLeft+19,Math.min(this.riverRight-19,this.playerX));
+    this.playerY=Math.max(115,Math.min(this.h-85,this.playerY));
   }
 
   private bindEvents() {
@@ -325,8 +413,10 @@ export class DriftlineGame {
     // Keyboard
     window.addEventListener('keydown', (e) => {
       if (e.target instanceof HTMLButtonElement && (e.code === 'Space' || e.code === 'Enter')) return;
-      if (e.code.startsWith('Arrow')) e.preventDefault();
+      if (e.code.startsWith('Arrow') || e.code==='Space') e.preventDefault();
       this.keys.add(e.code);
+      if(e.repeat)return;
+      if(e.code==='Space')this.paddle();
       if (e.code === 'KeyF') this.toggleFishing();
       if (e.code === 'KeyC') this.wave();
       if (e.code === 'KeyL') this.releaseLantern();
@@ -335,28 +425,25 @@ export class DriftlineGame {
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
 
-    // Mouse / touch
-    this.canvas.addEventListener('mousemove', (e) => {
+    const point = (event: PointerEvent) => {
       const rect = this.canvas.getBoundingClientRect();
-      this.mouseX = e.clientX - rect.left;
-      this.mouseY = e.clientY - rect.top;
+      this.mouseX = event.clientX - rect.left;
+      this.mouseY = event.clientY - rect.top;
+    };
+    let pointer: number | null = null;
+    this.canvas.addEventListener('pointerdown',event=>{
+      if(pointer!==null)return;
+      pointer=event.pointerId;point(event);
+      this.mouseDown=true;this.canvas.setPointerCapture(pointer);
     });
-    this.canvas.addEventListener('mousedown', () => { this.mouseDown = true; });
-    window.addEventListener('mouseup', () => { this.mouseDown = false; });
-
-    this.canvas.addEventListener('touchstart', (e) => {
-      const rect = this.canvas.getBoundingClientRect();
-      this.mouseX = e.touches[0].clientX - rect.left;
-      this.mouseY = e.touches[0].clientY - rect.top;
-      this.mouseDown = true;
-      this.audio.init();
-    }, { passive: true });
-    this.canvas.addEventListener('touchmove', (e) => {
-      const rect = this.canvas.getBoundingClientRect();
-      this.mouseX = e.touches[0].clientX - rect.left;
-      this.mouseY = e.touches[0].clientY - rect.top;
-    }, { passive: true });
-    this.canvas.addEventListener('touchend', () => { this.mouseDown = false; });
+    this.canvas.addEventListener('pointermove',event=>{if(event.pointerId===pointer)point(event);});
+    for(const type of ['pointerup','pointercancel','lostpointercapture']){
+      this.canvas.addEventListener(type,event=>{
+        if((event as PointerEvent).pointerId===pointer){pointer=null;this.mouseDown=false;}
+      });
+    }
+    window.addEventListener('blur',()=>{this.keys.clear();this.mouseDown=false;});
+    document.getElementById('btn-paddle')?.addEventListener('click',()=>this.paddle());
 
     // Buttons
     document.getElementById('btn-fish')?.addEventListener('click', () => this.toggleFishing());
@@ -376,6 +463,10 @@ export class DriftlineGame {
     for (let i = 0; i < 15; i++) {
       this.spawnTreasure();
     }
+    const first=this.treasures[0];
+    first.x=this.w*.5+18;first.y=this.h*.6-188;
+    this.rocks.push({x:this.riverLeft+(this.riverRight-this.riverLeft)*.23,y:this.h*.6-330,r:20,tilt:.42});
+    this.rocks.push({x:this.riverLeft+(this.riverRight-this.riverLeft)*.77,y:this.h*.6-755,r:28,tilt:.06});
     // Spawn floaters
     for (let i = 0; i < 4; i++) {
       this.spawnFloater();
@@ -447,6 +538,12 @@ export class DriftlineGame {
   }
 
   // ---------- Game Actions ----------
+  private paddle() {
+    this.paddleUntil=Date.now()+1550;
+    if(this.fishing)this.toggleFishing();
+    this.audio.splash();
+  }
+
   private toggleFishing() {
     if (this.fishing) {
       this.fishing = false;
@@ -460,7 +557,7 @@ export class DriftlineGame {
         y: this.playerY - 40,
         startTime: Date.now(),
       };
-      this.addFeed('You cast a line…');
+      this.addFeed('You cast a line and ease into the current.');
       this.audio.splash();
     }
   }
@@ -573,7 +670,7 @@ export class DriftlineGame {
     }
 
     // Keyboard nudge
-    const nudgeSpeed = 3;
+    const nudgeSpeed = 4.4;
     if (this.keys.has('ArrowLeft') || this.keys.has('KeyA')) this.targetX -= nudgeSpeed;
     if (this.keys.has('ArrowRight') || this.keys.has('KeyD')) this.targetX += nudgeSpeed;
     if (this.keys.has('ArrowUp') || this.keys.has('KeyW')) this.targetY -= nudgeSpeed;
@@ -581,32 +678,52 @@ export class DriftlineGame {
 
     // Clamp to river
     this.targetX = Math.max(this.riverLeft + 20, Math.min(this.riverRight - 20, this.targetX));
-    this.targetY = Math.max(60, Math.min(this.h - 60, this.targetY));
+    this.targetY = Math.max(Math.min(112,this.h*.3), Math.min(this.h - 85, this.targetY));
 
     if (now >= this.nextCurrent) {
-      const roll = this.rng();
-      this.currentTarget = roll < .43 ? 0 : (this.rng() - .5) * (roll > .83 ? 2.4 : 1.15);
-      this.nextCurrent = now + 5000 + this.rng() * 10000;
+      const swing=this.rng()-.5;
+      this.currentTarget = Math.abs(swing)<.14 ? 0 : swing*1.6;
+      this.nextCurrent = now + 4700 + this.rng() * 6400;
     }
-    this.current += (this.currentTarget - this.current) * .018;
-    if (this.journal) {
-      const current = Math.abs(this.current);
-      this.journal.textContent = current < .13 ? 'Calm' : (this.current < 0 ? '←' : '→') + (current > .55 ? ' Swift' : ' Gentle');
-    }
+    this.current += (this.currentTarget - this.current) * .027;
+    const surge = Math.max(0,Math.sin(this.worldOffset/500-.52)) ** 2;
+    this.rapid += (surge - this.rapid)*.015;
+    const paddling=(this.keys.has('Space') || now<this.paddleUntil)&&!this.fishing;
+    this.paddlePower += ((paddling?1:0)-this.paddlePower)*.10;
+    this.boatLean += (Math.max(-.5,Math.min(.5,(this.targetX-this.playerX)*.021 + this.current*.1))-this.boatLean)*.19;
+    this.playerX = Math.max(this.riverLeft + 17, Math.min(this.riverRight - 17, this.playerX + (this.targetX - this.playerX) * .093 + this.current * 1.25));
+    this.playerY += (this.targetY - this.playerY) * .081;
 
-    // Smooth follow
-    this.playerX = Math.max(this.riverLeft + 15, Math.min(this.riverRight - 15, this.playerX + (this.targetX - this.playerX) * .04 + this.current * .82));
-    this.playerY += (this.targetY - this.playerY) * 0.04;
-
-    // Bobbing
-    this.bobPhase += 0.03;
-    const bobY = Math.sin(this.bobPhase) * 3;
-    const bobRot = Math.sin(this.bobPhase * 0.7) * 0.05;
-
-    // Distance (always drifting forward slowly)
-    const flow = DRIFT_SPEED + Math.abs(this.current) * .24;
-    this.distance += flow * .1;
+    this.bobPhase += .07 + this.paddlePower*.13;
+    const bobY = Math.sin(this.bobPhase) * 2;
+    const base = DRIFT_SPEED + this.rapid*1.65 + this.paddlePower*1.95;
+    const targetFlow = this.fishing ? .72 : now<this.scrapeUntil ? base*.53 : base;
+    this.flow += (targetFlow-this.flow)*.11;
+    const flow=this.flow;
+    this.distance += flow*.095;
     this.worldOffset += flow;
+    if(this.journal){
+      this.journal.textContent=this.fishing?'Fishing pool':paddling?'Paddling':this.rapid>.45?'Rapids':'Flowing';
+      document.getElementById('hud-flow-rate')!.textContent=(flow*.095*60).toFixed(0)+' m/s';
+    }
+
+    for(const rock of this.rocks){
+      rock.y+=flow;
+      const gap=Math.hypot((this.playerX-rock.x)*1.25,this.playerY-rock.y);
+      if(gap<rock.r+17 && now>this.scrapeUntil){
+        this.scrapeUntil=now+1020;
+        const side=this.playerX>=rock.x?1:-1;
+        this.targetX=this.playerX+side*(rock.r+27);
+        this.ripples.push({x:rock.x,y:rock.y,radius:8,maxRadius:40,alpha:.7});
+        this.audio.splash();
+      }
+    }
+    this.rocks=this.rocks.filter(rock=>rock.y<this.h+65);
+    while(this.rocks.length<3){
+      const side=this.rng()>.5?.24:.77;
+      const x=this.riverLeft+(this.riverRight-this.riverLeft)*side;
+      this.rocks.push({x,y:Math.min(-80,...this.rocks.map(r=>r.y))-390-this.rng()*190,r:15+this.rng()*15,tilt:this.rng()});
+    }
 
     // Treasures drift down (river flows toward player)
     this.treasures.forEach(t => {
@@ -638,16 +755,22 @@ export class DriftlineGame {
 
     // Floaters drift
     this.floaters.forEach(f => {
-      f.y += f.vy;
+      f.y += flow*.77 + f.vy*.12;
       f.x = Math.max(this.riverLeft + 24, Math.min(this.riverRight - 24, f.x + f.vx + Math.sin(f.y * .01)*.3));
       // Occasionally say something
-      if (Math.random() < 0.0005) {
+      if (Math.random() < 0.00025) {
         this.addFeed(`${f.name} ${WAVE_MESSAGES[Math.floor(Math.random() * WAVE_MESSAGES.length)]}`);
       }
     });
     this.floaters = this.floaters.filter(f => f.y < this.h + 100);
     while (this.floaters.length < 3) this.spawnFloater();
 
+    if (this.fishingSpot && this.fishing && Math.random()<.027 && this.fishes.length<9){
+      this.spawnFish();
+      const fish=this.fishes.at(-1)!;
+      fish.x=this.fishingSpot.x+(this.rng()<.5?-1:1)*44;
+      fish.direction=fish.x<this.fishingSpot.x?1:-1;fish.y=this.fishingSpot.y+this.rng()*10;
+    }
     // Fish swim
     this.fishes.forEach(f => {
       f.x += f.speed * f.direction;
@@ -659,7 +782,7 @@ export class DriftlineGame {
       // Fishing logic
       if (this.fishing && this.fishingSpot && !this.hookedFish) {
         const dist = Math.hypot(f.x - this.fishingSpot.x, f.y - this.fishingSpot.y);
-        if (dist < 30 && Math.random() < 0.005) {
+        if (dist < 37 && Math.random() < 0.023) {
           this.hookedFish = f;
           f.hooked = true;
           this.audio.fishBite();
@@ -706,6 +829,7 @@ export class DriftlineGame {
 
     // Ripples expand
     this.ripples.forEach(r => {
+      r.y += flow*.24;
       r.radius += 1.5;
       r.alpha *= 0.96;
     });
@@ -753,60 +877,88 @@ export class DriftlineGame {
   private render() {
     const ctx = this.ctx;
 
-    // Sky gradient
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, this.h);
-    if (this.festivalActive) {
-      skyGrad.addColorStop(0, '#1a1a3a');
-      skyGrad.addColorStop(0.5, '#2d2a5a');
-      skyGrad.addColorStop(1, '#1a3a4a');
-    } else {
-      skyGrad.addColorStop(0, '#2d5a6b');
-      skyGrad.addColorStop(0.5, '#3a7a8a');
-      skyGrad.addColorStop(1, '#1a3a4a');
+    const land=ctx.createLinearGradient(0,0,this.w,this.h);
+    land.addColorStop(0,'#607850');land.addColorStop(.55,'#32584f');land.addColorStop(1,'#527153');
+    ctx.fillStyle=land;ctx.fillRect(0,0,this.w,this.h);
+    const groundHeight=this.h+110;
+    for(let i=0;i<144;i++){
+      const y=(((i*63+this.worldOffset)%groundHeight+groundHeight)%groundHeight)-50;
+      const left=i%2===0, side=left?this.riverLeft:this.riverRight;
+      const space=16+(i*49%Math.max(18,this.w*.21));
+      const x=side+this.bend(y)+(left?-1:1)*space;
+      const color=['#638461','#7d986a','#456b58','#8ba374','#3c5d50'][i%5];
+      if(i%5===0){
+        oval(ctx,x+7,y+12,22+i%10,12,'#1f40405b');
+        oval(ctx,x,y,21+i%12,15,color);
+        oval(ctx,x-5,y-6,14,10,'#78935e');
+        oval(ctx,x-8,y-8,7,4,'#9aab70');
+      }else if(i%3===0){
+        oval(ctx,x,y,4+i%7,2+i%4,'#beb183a5',-.22);
+        oval(ctx,x-1,y-1,3+i%5,1.4,'#e0c999a5');
+      }else{
+        ctx.strokeStyle=color;ctx.lineWidth=1.5;
+        for(let j=-1;j<2;j++){ctx.beginPath();ctx.moveTo(x,y+4);ctx.quadraticCurveTo(x+j*2,y-3,x+j*5,y-12-i%7);ctx.stroke();}
+      }
     }
-    ctx.fillStyle = skyGrad;
-    ctx.fillRect(0, 0, this.w, this.h);
-
-    ctx.fillStyle='#344c36';
-    ctx.fillRect(0,0,this.w,this.h);
     ctx.save();
     ctx.beginPath();
-    for(let y=0;y<=this.h+10;y+=10)ctx.lineTo(this.riverLeft+this.bend(y),y);
-    for(let y=Math.ceil(this.h/10)*10;y>=0;y-=10)ctx.lineTo(this.riverRight+this.bend(y),y);
+    for(let y=-4;y<=this.h+10;y+=10)ctx.lineTo(this.riverLeft+this.bend(y),y);
+    for(let y=Math.ceil(this.h/10)*10+4;y>=-4;y-=10)ctx.lineTo(this.riverRight+this.bend(y),y);
     ctx.closePath();
-    ctx.strokeStyle='#8c9a62';ctx.lineWidth=12;ctx.stroke();
+    ctx.strokeStyle='#8d9f74';ctx.lineWidth=14;ctx.stroke();
+    ctx.strokeStyle='#bcb08c';ctx.lineWidth=6;ctx.stroke();
     ctx.clip();
 
-    // River
     const riverGrad = ctx.createLinearGradient(this.riverLeft, 0, this.riverRight, 0);
-    riverGrad.addColorStop(0, '#244751');
-    riverGrad.addColorStop(.19, '#36747c');
-    riverGrad.addColorStop(.53, '#26636a');
-    riverGrad.addColorStop(.81, '#377d83');
-    riverGrad.addColorStop(1, '#1b424a');
-    ctx.fillStyle = riverGrad;
-    ctx.fillRect(0,0,this.w,this.h);
+    const twilight=this.festivalActive;
+    riverGrad.addColorStop(0,twilight?'#32737d':'#6caa9c');
+    riverGrad.addColorStop(.2,twilight?'#2a697a':'#448b84');
+    riverGrad.addColorStop(.47,twilight?'#204d65':'#286c73');
+    riverGrad.addColorStop(.73,twilight?'#295e70':'#337b7e');
+    riverGrad.addColorStop(1,twilight?'#367e82':'#6caf9e');
+    ctx.fillStyle=riverGrad;ctx.fillRect(0,0,this.w,this.h);
 
-    // Water shimmer lines
-    ctx.strokeStyle = 'rgba(255,255,255,0.06)';
-    ctx.lineWidth = 1;
-    for (let i = 0; i < 20; i++) {
-      const y = ((i * 40 + this.worldOffset * 0.8) % (this.h + 40)) - 20;
-      const waveAmp = 5 + Math.abs(this.current) * 10;
-      const waveFreq = 0.02;
-      ctx.beginPath();
-      for (let x = this.riverLeft; x <= this.riverRight; x += 8) {
-        const wy = y + Math.sin(x * waveFreq + this.worldOffset * 0.02 + i) * waveAmp;
-        if (x === this.riverLeft) ctx.moveTo(x, wy);
-        else ctx.lineTo(x, wy);
-      }
+    const run=this.riverRight-this.riverLeft;
+    for(let i=0;i<210;i++){
+      const y=((i*81.7+this.worldOffset*(.82+(i%4)*.16))%(this.h+116))-58;
+      const u=(i*59.1%run)+this.riverLeft;
+      const x=u+this.bend(y)+Math.sin(y/33+i)*3;
+      const length=4+(i%8)*1.9+this.flow*2.6;
+      const end=y+length;
+      ctx.strokeStyle=i%13===0?'#dcf4cf9c':i%3===0?'#c0e8c963':'#9fdbc149';
+      ctx.lineWidth=i%13===0?1.8:.83;
+      ctx.beginPath();ctx.moveTo(x,y);
+      ctx.quadraticCurveTo(x+(i%3-1)*2,y+length*.65,u+this.bend(end)+1,end);
       ctx.stroke();
+    }
+    for(let y=-20;y<this.h+25;y+=42){
+      const yy=y+(this.worldOffset%42);
+      for(const side of [-1,1]){
+        const x=(side<0?this.riverLeft+3:this.riverRight-3)+this.bend(yy);
+        ctx.strokeStyle='#d7ead18a';ctx.lineWidth=1.35;ctx.beginPath();
+        ctx.moveTo(x,yy-8);ctx.quadraticCurveTo(x-side*4,yy+1,x,yy+10);ctx.stroke();
+      }
+    }
+    for(const rock of this.rocks){
+      const x=rock.x+this.bend(rock.y),y=rock.y,r=rock.r;
+      ctx.save();ctx.translate(x,y);ctx.rotate(rock.tilt-.45);
+      oval(ctx,3,5,r*1.15,r*.72,'#143c4d7e');
+      ctx.fillStyle='#778c84';ctx.strokeStyle='#aac2b2';ctx.lineWidth=1;
+      ctx.beginPath();ctx.moveTo(-r,r*.12);ctx.lineTo(-r*.65,-r*.53);ctx.lineTo(r*.27,-r*.72);
+      ctx.lineTo(r*.91,-r*.28);ctx.lineTo(r*.83,r*.29);ctx.lineTo(r*.05,r*.54);ctx.closePath();ctx.fill();ctx.stroke();
+      oval(ctx,-r*.22,-r*.21,r*.61,r*.39,'#97a99a',-.26);
+      oval(ctx,-r*.37,-r*.3,r*.37,r*.22,'#b5bda1',-.27);
+      for(let i=0;i<3;i++){
+        ctx.strokeStyle='#d6f2d77c';ctx.lineWidth=1.4;ctx.beginPath();
+        ctx.ellipse(1,4+i*3,r+i*4,r*.52+i*3,0,0,Math.PI*.84);ctx.stroke();
+      }
+      ctx.restore();
     }
 
     // Ripples
     this.ripples.forEach(r => {
       ctx.beginPath();
-      ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+      ctx.arc(r.x + this.bend(r.y), r.y, r.radius, 0, Math.PI * 2);
       ctx.strokeStyle = `rgba(255,255,255,${r.alpha * 0.3})`;
       ctx.lineWidth = 1.5;
       ctx.stroke();
@@ -849,10 +1001,7 @@ export class DriftlineGame {
         ctx.fillRect(-glowSize, -glowSize, glowSize * 2, glowSize * 2);
       }
 
-      ctx.font = '20px serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(t.icon, 0, 0);
+      keepsake(ctx,t.name);
       ctx.restore();
     });
 
@@ -876,36 +1025,14 @@ export class DriftlineGame {
       ctx.fill();
     }
 
-    // Floaters (other players / NPCs)
+    // Passing paddlers are local characters.
     this.floaters.forEach(f => {
       ctx.save();
-      ctx.translate(f.x + this.bend(f.y), f.y);
-
-      // Tube
-      ctx.beginPath();
-      ctx.arc(0, 0, 18, 0, Math.PI * 2);
-      ctx.strokeStyle = `hsl(${f.hue}, 50%, 60%)`;
-      ctx.lineWidth = 8;
-      ctx.stroke();
-
-      // Inner tube shadow
-      ctx.beginPath();
-      ctx.arc(0, 0, 12, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(0,0,0,0.15)';
-      ctx.fill();
-
-      // Head
-      ctx.beginPath();
-      ctx.arc(0, -4, 7, 0, Math.PI * 2);
-      ctx.fillStyle = `hsl(${f.hue}, 40%, 75%)`;
-      ctx.fill();
-
-      // Name label
-      ctx.font = '10px Nunito, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = 'rgba(240,230,211,0.7)';
-      ctx.fillText(f.name, 0, -28);
-
+      ctx.translate(f.x + this.bend(f.y),f.y);
+      ctx.scale(.56,.56);ctx.rotate(Math.sin(f.y*.017)*.17);
+      canoe(ctx,f.y*.1,.32,'hsl('+f.hue+' 33% 53%)');
+      ctx.font='700 16px system-ui';ctx.textAlign='center';ctx.fillStyle='#fff3d7';
+      ctx.fillText(f.name,0,-58);
       ctx.restore();
     });
 
@@ -935,52 +1062,12 @@ export class DriftlineGame {
       ctx.restore();
     });
 
-    // Player tube
+    const bob = Math.sin(this.bobPhase)*1.8;
     ctx.save();
-    const playerBobY = Math.sin(this.bobPhase) * 3;
-    ctx.translate(this.playerX + this.bend(this.playerY + playerBobY), this.playerY + playerBobY);
-    ctx.rotate(Math.sin(this.bobPhase * 0.7) * 0.05);
-
-    // Tube shadow on water
-    ctx.beginPath();
-    ctx.ellipse(0, 8, 22, 10, 0, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(0,0,0,0.15)';
-    ctx.fill();
-
-    // Tube
-    ctx.beginPath();
-    ctx.arc(0, 0, 22, 0, Math.PI * 2);
-    ctx.strokeStyle = '#d4a853';
-    ctx.lineWidth = 10;
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.arc(0, 0, 15, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(0,0,0,0.1)';
-    ctx.fill();
-
-    // Player body
-    ctx.beginPath();
-    ctx.arc(0, -2, 9, 0, Math.PI * 2);
-    ctx.fillStyle = '#f0e6d3';
-    ctx.fill();
-
-    // Simple face
-    ctx.beginPath();
-    ctx.arc(-3, -4, 1.5, 0, Math.PI * 2);
-    ctx.arc(3, -4, 1.5, 0, Math.PI * 2);
-    ctx.fillStyle = '#1a3a4a';
-    ctx.fill();
-
-    // Smile
-    ctx.beginPath();
-    ctx.arc(0, -1, 3, 0.2, Math.PI - 0.2);
-    ctx.strokeStyle = '#1a3a4a';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-
+    ctx.translate(this.playerX+this.bend(this.playerY),this.playerY+bob);
+    ctx.rotate(this.boatLean+Math.sin(this.bobPhase*.7)*.048);
+    canoe(ctx,this.bobPhase,Math.min(1,(this.flow-1)*.27));
     ctx.restore();
-
     ctx.restore();
     // Festival overlay
     if (this.festivalActive) {

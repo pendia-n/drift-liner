@@ -287,3 +287,34 @@
 :focus-visible{outline:3px solid #f9cd85;outline-offset:3px}@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition:none!important}}
 
 .hud{padding-top:calc(64px + env(safe-area-inset-top));padding-bottom:max(14px,env(safe-area-inset-bottom))}.mast{padding-top:calc(9px + env(safe-area-inset-top))}.hud-top .hud-box:nth-child(2){display:none}
+
+.mast {
+  background:#163a3de8;
+  border-bottom:1px solid #cee1bf6b;
+  padding-inline:max(.7rem,env(safe-area-inset-left)) max(.7rem,env(safe-area-inset-right));
+}
+.hud {padding-top:calc(68px + env(safe-area-inset-top));padding-inline:.65rem}
+.hud-top {gap:.4rem}
+.hud-top .hud-box:nth-child(2) {display:flex}
+.hud-box {background:#184347ec;border:1px solid #cfe3c383;padding:.38rem .62rem;border-radius:.63rem}
+.hud-label {color:#c3dbcd;font-size:.64rem;font-weight:760;letter-spacing:.075em}
+.hud-value {color:#fff7db;font-size:.99rem}
+.flow-rate {text-transform:none;letter-spacing:.02em}
+.hud-bottom {max-width:100%;gap:.33rem;margin-inline:auto;background:#173e41eb;border:1px solid #9bbda887;border-radius:.85rem;padding:.37rem}
+.hud-btn {background:#275357;color:#fff7df;min-height:45px;border-color:#c1e0c780}
+.hud-btn.paddle {background:#ffc97e;border-color:#ffd596;color:#263c43}
+.hud-btn.paddle:hover {background:#ffe39c}
+.steer-hint {
+ position:absolute;bottom:max(78px,calc(env(safe-area-inset-bottom) + 70px));z-index:7;
+ left:50%;transform:translateX(-50%);white-space:nowrap;color:#ffefc5;background:#1b4247db;
+ font-size:.76rem;font-weight:700;border-radius:.44rem;padding:.29rem .5rem;pointer-events:none;
+}
+.drift-feed {bottom:max(106px,calc(env(safe-area-inset-bottom) + 97px));max-width:min(88vw,290px)}
+@media(max-width:460px){
+ .hud-bottom {display:grid;grid-template-columns:repeat(3,minmax(73px,1fr))}
+ .hud-btn{min-height:41px;height:41px;font-size:.76rem}
+ .steer-hint{bottom:max(114px,calc(env(safe-area-inset-bottom) + 109px))}
+ .drift-feed{bottom:max(145px,calc(env(safe-area-inset-bottom) + 140px))}
+}
+
+@media (pointer:coarse){.keyboard-hint{display:none}}
