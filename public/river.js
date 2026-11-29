@@ -731,7 +731,7 @@ export class DriftlineGame {
         this.treasures.forEach(t => {
             const bobY = Math.sin(t.bobPhase) * 4;
             ctx.save();
-            ctx.translate(t.x, t.y + bobY);
+            ctx.translate(t.x + this.bend(t.y + bobY), t.y + bobY);
             // Glow for rare items
             if (t.rarity === 'rare' || t.rarity === 'legendary') {
                 const glowSize = t.rarity === 'legendary' ? 25 : 18;
@@ -752,16 +752,16 @@ export class DriftlineGame {
             ctx.strokeStyle = 'rgba(240,230,211,0.5)';
             ctx.lineWidth = 1;
             ctx.beginPath();
-            ctx.moveTo(this.playerX, this.playerY - 15);
-            ctx.lineTo(this.fishingSpot.x, this.fishingSpot.y);
+            ctx.moveTo(this.playerX + this.bend(this.playerY), this.playerY - 15);
+            ctx.lineTo(this.fishingSpot.x + this.bend(this.fishingSpot.y), this.fishingSpot.y);
             ctx.stroke();
             // Bobber
             ctx.beginPath();
-            ctx.arc(this.fishingSpot.x, this.fishingSpot.y, 4, 0, Math.PI * 2);
+            ctx.arc(this.fishingSpot.x + this.bend(this.fishingSpot.y), this.fishingSpot.y, 4, 0, Math.PI * 2);
             ctx.fillStyle = '#d4a853';
             ctx.fill();
             ctx.beginPath();
-            ctx.arc(this.fishingSpot.x, this.fishingSpot.y - 2, 2, 0, Math.PI * 2);
+            ctx.arc(this.fishingSpot.x + this.bend(this.fishingSpot.y), this.fishingSpot.y - 2, 2, 0, Math.PI * 2);
             ctx.fillStyle = '#f0e6d3';
             ctx.fill();
         }
