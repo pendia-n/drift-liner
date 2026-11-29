@@ -1,0 +1,64 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="/favicon.ico" sizes="any"><title>Drift Liner</title><link rel="stylesheet" href="/river.css"></head><body>  <main class="river-page">
+    <div id="game-container">
+      <canvas id="game-canvas" aria-label="River. Drag the water or use arrow keys to steer."></canvas>
+    </div>
+
+    <!-- HUD -->
+    <div class="hud">
+      <header class="mast"><a href="/"><img src="/brand.svg" width="36" height="36" alt=""> Drift Liner</a><a href="https://balagan.live/#solo">Balagan ↗</a></header>
+      <div class="hud-top">
+        <div class="hud-box"><span class="hud-label">Current</span><span class="hud-value" id="hud-current">Calm</span></div>
+        <div class="hud-box">
+          <span class="hud-label">Distance</span>
+          <span id="hud-distance" class="hud-value">0m</span>
+        </div>
+        <div class="hud-box">
+          <span class="hud-label">Treasures</span>
+          <span id="hud-treasures" class="hud-value">0</span>
+        </div>
+        <div class="hud-box" id="festival-banner" style="display:none">
+          <span class="hud-label">🏮 Festival</span>
+          <span id="festival-timer" class="hud-value">--:--</span>
+        </div>
+      </div>
+
+      <div class="hud-bottom">
+        <button id="btn-collection" class="hud-btn">Collection</button><button id="btn-fish" class="hud-btn" title="Fish (F)">Fish</button>
+        <button id="btn-chat" class="hud-btn" title="Wave (C)">Wave</button>
+        <button id="btn-lantern" class="hud-btn" title="Release Lantern (L)">Lantern</button>
+        <button id="btn-mute" class="hud-btn" title="Mute (M)">Sound</button>
+      </div>
+    </div>
+
+    <!-- Chat / Wave feed -->
+    <div id="drift-feed" class="drift-feed"></div>
+
+    <!-- Collection panel -->
+    <div id="collection-panel" class="collection-panel hidden">
+      <div class="panel-header">
+        <h2>Collection</h2>
+        <button id="btn-close-collection" class="panel-close">×</button>
+      </div>
+      <div id="collection-grid" class="collection-grid"></div>
+    </div>
+
+    <!-- Sandcastle builder -->
+    <div id="sandcastle-panel" class="sandcastle-panel hidden">
+      <div class="panel-header">
+        <h2>Sandcastle</h2>
+        <button id="btn-close-sandcastle" class="panel-close">×</button>
+      </div>
+      <div class="sandcastle-canvas" id="sandcastle-canvas">
+        <p class="sandcastle-hint">Build a shore diorama with your river finds.</p>
+      </div>
+    </div>
+
+    <!-- Loading -->
+    <div id="loading" class="loading">
+      <div class="loading-inner">
+        <span class="loading-icon">🛟</span>
+        <p>Filling the river…</p>
+      </div>
+    </div>
+  </main>
+<script type="module">import {DriftlineGame} from "/river.js"; const game=new DriftlineGame({canvas:document.querySelector("#game-canvas")}); game.start();</script></body></html>
