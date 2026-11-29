@@ -285,3 +285,5 @@
 .river-page{height:100dvh}#game-canvas{touch-action:none}.mast{pointer-events:auto;position:absolute;inset:0 0 auto;padding:9px max(12px,env(safe-area-inset-left));background:#122c31e8;display:flex;align-items:center;justify-content:space-between;gap:8px}.mast a{display:flex;align-items:center;gap:8px;font-weight:750}.mast img{border-radius:8px}
 .hud-top{top:70px!important;gap:6px;flex-wrap:wrap}.hud-bottom{max-width:100%;flex-wrap:wrap;justify-content:center;bottom:max(14px,env(safe-area-inset-bottom))}.hud-btn{font:750 .8rem system-ui;width:auto;min-width:51px;min-height:44px;height:44px;padding:0 10px;color:#fff0d6;border-radius:10px}.collection-panel{max-width:calc(100vw - 24px)}.panel-close{min-height:44px;min-width:44px}.hidden{display:none!important}
 :focus-visible{outline:3px solid #f9cd85;outline-offset:3px}@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition:none!important}}
+
+.hud{padding-top:calc(64px + env(safe-area-inset-top));padding-bottom:max(14px,env(safe-area-inset-bottom))}.mast{padding-top:calc(9px + env(safe-area-inset-top))}.hud-top .hud-box:nth-child(2){display:none}

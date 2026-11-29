@@ -412,7 +412,7 @@ export class DriftlineGame {
     this.floaters.push({
       id: Math.random().toString(36).slice(2),
       name: FLOATER_NAMES[Math.floor(this.rng() * FLOATER_NAMES.length)],
-      x: side > 0 ? this.riverRight + 50 : this.riverLeft - 50,
+      x: side > 0 ? this.riverRight - 47 : this.riverLeft + 47,
       y: -100 - this.rng() * 400,
       hue: Math.floor(this.rng() * 360),
       vx: (this.rng() - 0.5) * 0.3,
@@ -552,9 +552,13 @@ export class DriftlineGame {
   }
 
   // ---------- Update Loop ----------
-  private loop = () => {
+  private lastFrame = 0;
+  private remainder = 0;
+  private loop = (now = performance.now()) => {
     if (!this.running) return;
-    this.update();
+    this.remainder += Math.min(75, this.lastFrame ? now - this.lastFrame : 1000/60);
+    this.lastFrame = now;
+    while(this.remainder >= 1000/60) { this.update(); this.remainder -= 1000/60; }
     this.render();
     this.raf = requestAnimationFrame(this.loop);
   };
@@ -564,7 +568,7 @@ export class DriftlineGame {
 
     // Player movement — gentle drift toward target
     if (this.mouseDown) {
-      this.targetX = this.mouseX;
+      this.targetX = this.mouseX - this.bend(this.mouseY);
       this.targetY = this.mouseY;
     }
 
@@ -635,7 +639,7 @@ export class DriftlineGame {
     // Floaters drift
     this.floaters.forEach(f => {
       f.y += f.vy;
-      f.x += f.vx + Math.sin(f.y * 0.01) * 0.3;
+      f.x = Math.max(this.riverLeft + 24, Math.min(this.riverRight - 24, f.x + f.vx + Math.sin(f.y * .01)*.3));
       // Occasionally say something
       if (Math.random() < 0.0005) {
         this.addFeed(`${f.name} ${WAVE_MESSAGES[Math.floor(Math.random() * WAVE_MESSAGES.length)]}`);
@@ -740,6 +744,11 @@ export class DriftlineGame {
     this.hudTreasures.textContent = String(this.totalTreasures);
   }
 
+  private bend(y: number) {
+    const phase=(this.worldOffset-y)/290;
+    return Math.min(42,this.w*.09)*(Math.sin(phase)*.72+Math.sin(phase*.47+1)*.28);
+  }
+
   // ---------- Render ----------
   private render() {
     const ctx = this.ctx;
@@ -758,19 +767,15 @@ export class DriftlineGame {
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, this.w, this.h);
 
-    // Banks
-    ctx.fillStyle = '#2a4a3a';
-    ctx.fillRect(0, 0, this.riverLeft, this.h);
-    ctx.fillRect(this.riverRight, 0, this.w - this.riverRight, this.h);
-
-    // Bank texture — simple grass tufts
-    ctx.fillStyle = '#5c7959';
-    for (let i = 0; i < 30; i++) {
-      const bx = (i * 37 + this.worldOffset * 0.3) % this.riverLeft;
-      const by = (i * 53) % this.h;
-      ctx.fillRect(bx, by, 3, 6);
-      ctx.fillRect(this.riverRight + ((i * 41) % (this.w - this.riverRight)), (i * 47) % this.h, 3, 6);
-    }
+    ctx.fillStyle='#344c36';
+    ctx.fillRect(0,0,this.w,this.h);
+    ctx.save();
+    ctx.beginPath();
+    for(let y=0;y<=this.h+10;y+=10)ctx.lineTo(this.riverLeft+this.bend(y),y);
+    for(let y=Math.ceil(this.h/10)*10;y>=0;y-=10)ctx.lineTo(this.riverRight+this.bend(y),y);
+    ctx.closePath();
+    ctx.strokeStyle='#8c9a62';ctx.lineWidth=12;ctx.stroke();
+    ctx.clip();
 
     // River
     const riverGrad = ctx.createLinearGradient(this.riverLeft, 0, this.riverRight, 0);
@@ -780,7 +785,7 @@ export class DriftlineGame {
     riverGrad.addColorStop(.81, '#377d83');
     riverGrad.addColorStop(1, '#1b424a');
     ctx.fillStyle = riverGrad;
-    ctx.fillRect(this.riverLeft, 0, this.riverRight - this.riverLeft, this.h);
+    ctx.fillRect(0,0,this.w,this.h);
 
     // Water shimmer lines
     ctx.strokeStyle = 'rgba(255,255,255,0.06)';
@@ -811,7 +816,7 @@ export class DriftlineGame {
     this.fishes.forEach(f => {
       ctx.save();
       ctx.globalAlpha = 0.4 * f.depth;
-      ctx.translate(f.x, f.y);
+      ctx.translate(f.x + this.bend(f.y), f.y);
       ctx.scale(f.direction, 1);
       ctx.fillStyle = `hsl(${f.hue}, 60%, 55%)`;
       // Simple fish shape
@@ -874,7 +879,7 @@ export class DriftlineGame {
     // Floaters (other players / NPCs)
     this.floaters.forEach(f => {
       ctx.save();
-      ctx.translate(f.x, f.y);
+      ctx.translate(f.x + this.bend(f.y), f.y);
 
       // Tube
       ctx.beginPath();
@@ -933,7 +938,7 @@ export class DriftlineGame {
     // Player tube
     ctx.save();
     const playerBobY = Math.sin(this.bobPhase) * 3;
-    ctx.translate(this.playerX, this.playerY + playerBobY);
+    ctx.translate(this.playerX + this.bend(this.playerY + playerBobY), this.playerY + playerBobY);
     ctx.rotate(Math.sin(this.bobPhase * 0.7) * 0.05);
 
     // Tube shadow on water
@@ -976,6 +981,7 @@ export class DriftlineGame {
 
     ctx.restore();
 
+    ctx.restore();
     // Festival overlay
     if (this.festivalActive) {
       ctx.fillStyle = 'rgba(212, 168, 83, 0.03)';
