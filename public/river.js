@@ -198,6 +198,19 @@ export class DriftlineGame {
         this.festivalBanner = document.getElementById('festival-banner');
         this.festivalTimer = document.getElementById('festival-timer');
         this.driftFeed = document.getElementById('drift-feed');
+        try {
+            const saved = JSON.parse(localStorage.getItem('drift-liner-collection') || '{}');
+            for (const { name } of TREASURE_TYPES) {
+                const count = saved?.[name];
+                if (Number.isSafeInteger(count) && count > 0) {
+                    this.collection.set(name, count);
+                    this.totalTreasures += count;
+                }
+            }
+        }
+        catch {
+            // The river still works in a browser without local storage.
+        }
         this.resize();
         this.bindEvents();
         this.spawnInitialWorld();
@@ -504,6 +517,12 @@ export class DriftlineGame {
                     t.collected = true;
                     this.totalTreasures++;
                     this.collection.set(t.name, (this.collection.get(t.name) || 0) + 1);
+                    try {
+                        localStorage.setItem('drift-liner-collection', JSON.stringify(Object.fromEntries(this.collection)));
+                    }
+                    catch {
+                        // Keep this session's collection when persistence is unavailable.
+                    }
                     this.audio.collect();
                     this.addFeed(`Found ${t.icon} ${t.name}!`);
                     this.ripples.push({
