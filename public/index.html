@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="/favicon.ico" sizes="any"><title>Drift Liner</title><link rel="stylesheet" href="/river.css?v=6"></head><body>  <main class="river-page">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="/favicon.ico" sizes="any"><title>Drift Liner</title><link rel="stylesheet" href="/river.css?v=6"><script src="https://balagan.live/locale.js" defer></script></head><body>  <main class="river-page">
     <div id="game-container">
       <canvas id="game-canvas" aria-label="River canoe. Drag or use arrow keys to steer. Press Space to paddle."></canvas>
     </div>
@@ -23,11 +23,11 @@
       </div>
 
       <div class="hud-bottom">
-        <button id="btn-paddle" class="hud-btn paddle" title="Paddle (Space)">Paddle</button>
-        <button id="btn-collection" class="hud-btn">Collection</button><button id="btn-fish" class="hud-btn" title="Fish (F)">Fish</button>
-        <button id="btn-chat" class="hud-btn" title="Wave (C)">Wave</button>
-        <button id="btn-lantern" class="hud-btn" title="Release Lantern (L)">Lantern</button>
-        <button id="btn-mute" class="hud-btn" title="Mute (M)">Sound</button>
+        <button id="btn-paddle" class="hud-btn paddle" title="Paddle (Space)" data-l10n="Paddle">Paddle</button>
+        <button id="btn-collection" class="hud-btn" data-l10n="Collection">Collection</button><button id="btn-fish" class="hud-btn" title="Fish (F)" data-l10n="Fish">Fish</button>
+        <button id="btn-chat" class="hud-btn" title="Wave (C)" data-l10n="Wave">Wave</button>
+        <button id="btn-lantern" class="hud-btn" title="Release Lantern (L)" data-l10n="Lantern">Lantern</button>
+        <button id="btn-mute" class="hud-btn" title="Mute (M)" data-l10n="Sound">Sound</button>
       </div>
     </div>
 
@@ -39,7 +39,7 @@
     <!-- Collection panel -->
     <div id="collection-panel" class="collection-panel hidden">
       <div class="panel-header">
-        <h2>Collection</h2>
+        <h2 data-l10n="Collection">Collection</h2>
         <button id="btn-close-collection" class="panel-close">×</button>
       </div>
       <div id="collection-grid" class="collection-grid"></div>
@@ -48,7 +48,7 @@
     <!-- Sandcastle builder -->
     <div id="sandcastle-panel" class="sandcastle-panel hidden">
       <div class="panel-header">
-        <h2>Sandcastle</h2>
+        <h2 data-l10n="Sandcastle">Sandcastle</h2>
         <button id="btn-close-sandcastle" class="panel-close">×</button>
       </div>
       <div class="sandcastle-canvas" id="sandcastle-canvas">
