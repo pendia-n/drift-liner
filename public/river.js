@@ -3,7 +3,7 @@
  * Cozy river drifting — Canvas 2D, no fail states, pure vibes.
  */
 // ---------- Constants ----------
-const BANK_WIDTH_RATIO = 0.2;
+const BANK_WIDTH_RATIO = 0.25;
 const DRIFT_SPEED = 2.05;
 const FISHING_SPOT_DURATION = 8000;
 const FESTIVAL_INTERVAL = 180000; // 3 min
@@ -849,8 +849,8 @@ export class DriftlineGame {
         this.hudTreasures.textContent = String(this.totalTreasures);
     }
     bend(y) {
-        const phase = (this.worldOffset - y) / 290;
-        return Math.min(42, this.w * .09) * (Math.sin(phase) * .72 + Math.sin(phase * .47 + 1) * .28);
+        const phase = (this.worldOffset - y) / 185;
+        return this.w * .235 * (Math.sin(phase) * .77 + Math.sin(phase * .57 + .7) * .23);
     }
     depthScale(y) { return .48 + .66 * Math.max(0, Math.min(1, y / this.h)); }
     projectedY(y) {
@@ -862,9 +862,9 @@ export class DriftlineGame {
         const ctx = this.terrain.getContext('2d');
         const out = this.ctx;
         const land = ctx.createLinearGradient(0, 0, this.w, this.h);
-        land.addColorStop(0, '#607850');
-        land.addColorStop(.55, '#32584f');
-        land.addColorStop(1, '#527153');
+        land.addColorStop(0, '#456b4e');
+        land.addColorStop(.55, '#315a49');
+        land.addColorStop(1, '#447350');
         ctx.fillStyle = land;
         ctx.fillRect(0, 0, this.w, this.h);
         const groundHeight = this.h + 110;
@@ -912,10 +912,10 @@ export class DriftlineGame {
         const riverGrad = ctx.createLinearGradient(this.riverLeft, 0, this.riverRight, 0);
         const twilight = this.festivalActive;
         riverGrad.addColorStop(0, twilight ? '#32737d' : '#6caa9c');
-        riverGrad.addColorStop(.2, twilight ? '#2a697a' : '#448b84');
-        riverGrad.addColorStop(.47, twilight ? '#204d65' : '#286c73');
-        riverGrad.addColorStop(.73, twilight ? '#295e70' : '#337b7e');
-        riverGrad.addColorStop(1, twilight ? '#367e82' : '#6caf9e');
+        riverGrad.addColorStop(.2, twilight ? '#2a697a' : '#258d91');
+        riverGrad.addColorStop(.47, twilight ? '#204d65' : '#147589');
+        riverGrad.addColorStop(.73, twilight ? '#295e70' : '#218996');
+        riverGrad.addColorStop(1, twilight ? '#367e82' : '#80bcba');
         ctx.fillStyle = riverGrad;
         ctx.fillRect(0, 0, this.w, this.h);
         const run = this.riverRight - this.riverLeft;
@@ -1088,12 +1088,6 @@ export class DriftlineGame {
             ctx.fillRect(l.x - l.size * 0.4, l.y + l.size - 1, l.size * 0.8, 3);
             ctx.restore();
         });
-        const bob = Math.sin(this.bobPhase) * 1.8;
-        ctx.save();
-        ctx.translate(this.playerX + this.bend(this.playerY), this.playerY + bob);
-        ctx.rotate(this.boatLean + Math.sin(this.bobPhase * .7) * .048);
-        canoe(ctx, this.bobPhase, Math.min(1, (this.flow - 1) * .27));
-        ctx.restore();
         ctx.restore();
         // Festival overlay
         if (this.festivalActive) {
@@ -1111,28 +1105,68 @@ export class DriftlineGame {
         sky.addColorStop(1, '#c9ddbb');
         out.fillStyle = sky;
         out.fillRect(0, 0, this.w, this.h);
+        const horizon = this.projectedY(0);
+        out.fillStyle = '#739d85';
+        out.beginPath();
+        out.moveTo(0,horizon);
+        for(let x=0;x<=this.w+35;x+=35){
+            const ridge = Math.sin(x*.010+this.worldOffset*.00018)*.62+Math.sin(x*.024+1)*.38;
+            out.lineTo(x,horizon-12-(ridge+1)*32);
+        }
+        out.lineTo(this.w,horizon+4);
+        out.lineTo(0,horizon+4);
+        out.closePath();
+        out.fill();
+        const distanceLand = out.createLinearGradient(0,horizon,0,this.h);
+        distanceLand.addColorStop(0,'#466b4d');
+        distanceLand.addColorStop(.5,'#315a49');
+        distanceLand.addColorStop(1,'#426c4d');
+        out.fillStyle=distanceLand;
+        out.fillRect(0,horizon,this.w,this.h-horizon);
         for (let y = 0; y < this.h; y += 3) {
             const bottom = Math.min(this.h, y + 3);
             const width = this.w * this.depthScale((y + bottom) / 2);
             const top = this.projectedY(y);
             out.drawImage(this.terrain, 0, y, this.w, bottom - y, (this.w - width) / 2, top, width, this.projectedY(bottom) - top + .7);
         }
+        const py = this.playerY;
+        const depth = this.depthScale(py);
+        const boat = this.w / 2 + (this.playerX + this.bend(py) - this.w / 2) * depth;
+        out.save();
+        out.translate(boat,this.projectedY(py) + Math.sin(this.bobPhase)*1.5);
+        out.rotate(this.boatLean + Math.sin(this.bobPhase*.7)*.048);
+        const boatScale = Math.min(1.05,this.w/390) * depth;
+        out.scale(boatScale,boatScale*.83);
+        canoe(out,this.bobPhase,Math.min(1,(this.flow-1)*.27));
+        out.restore();
         // Raised bank trees use the same depth as their roots, with vertical trunks and canopies.
-        const spacing = 61;
+        const spacing = 47;
         for (let y = this.worldOffset % spacing - spacing; y < this.h + 35; y += spacing) {
-            if (y < 0)
-                continue;
+            if (y < 0) continue;
             const depth = this.depthScale(y), foot = this.projectedY(y);
-            for (const side of [-1, 1]) {
+            const seed = (y-this.worldOffset)*.061;
+            for (const side of [-1, 1]) for (let row=1; row>=0; row--) {
                 const bank = side < 0 ? this.riverLeft : this.riverRight;
-                const root = this.w / 2 + (bank + this.bend(y) + side * (20 + 17 * Math.sin((y - this.worldOffset) * .061)) - this.w / 2) * depth;
-                const height = (37 + 12 * Math.cos((y - this.worldOffset) * .077 + side)) * depth;
-                oval(out, root + 6 * depth, foot + 2, 18 * depth, 5 * depth, '#102d316c');
+                const root = this.w / 2 + (bank + this.bend(y) + side * (19 + row*53 + 15*Math.sin(seed+side+row)) - this.w / 2) * depth;
+                const height = (61 + row*18 + 24 * Math.cos(seed*1.6 + side*2.7 + row)) * depth;
+                oval(out, root + 8 * depth, foot + 2, 22 * depth, 7 * depth, '#133b346b');
                 out.fillStyle = '#594435';
-                out.fillRect(root - 2 * depth, foot - height * .61, 4 * depth, height * .61);
-                oval(out, root, foot - height * .74, 18 * depth, height * .37, '#285446');
-                oval(out, root - 4 * depth, foot - height * .87, 15 * depth, height * .31, '#4c7852');
-                oval(out, root - 7 * depth, foot - height, 10 * depth, height * .16, '#78945d');
+                out.fillRect(root - 2.4 * depth, foot - height * .64, 4.8 * depth, height * .64);
+                if (Math.sin(seed*.83 + row + side) > .3) {
+                    for(let tier=0;tier<3;tier++){
+                        const y=foot-height*(.28+tier*.22), r=depth*(25-tier*4);
+                        out.beginPath();
+                        out.moveTo(root-r,y);
+                        out.quadraticCurveTo(root-r*.45,y-height*.16,root,y-height*.46);
+                        out.quadraticCurveTo(root+r*.42,y-height*.16,root+r,y);
+                        out.quadraticCurveTo(root,y+height*.09,root-r,y);
+                        out.fillStyle=['#235746','#376a4e','#52815f'][tier];out.fill();
+                    }
+                } else {
+                    oval(out, root+3*depth, foot-height*.68, 23*depth, height*.33, '#225549');
+                    oval(out, root-7*depth, foot-height*.83, 21*depth, height*.29, '#487a57',-.19);
+                    oval(out, root-13*depth, foot-height*.9, 12*depth, height*.18, '#7ba36b',-.25);
+                }
             }
         }
     }
