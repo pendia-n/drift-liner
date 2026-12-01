@@ -318,3 +318,9 @@
 }
 
 @media (pointer:coarse){.keyboard-hint{display:none}}
+
+#river-3d {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none}
+#river-3d.visible {display:block}
+#game-canvas.input-only {opacity:0}
+#btn-view[hidden] {display:none}
+#hull-meter {width:64px;height:12px}

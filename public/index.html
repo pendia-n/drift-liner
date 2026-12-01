@@ -1,6 +1,6 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="/favicon.ico" sizes="any"><title>Drift Liner</title><link rel="stylesheet" href="/river.css?v=6"><script src="https://balagan.live/locale.js" defer></script></head><body>  <main class="river-page">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="/favicon.ico" sizes="any"><title>Drift Liner</title><link rel="stylesheet" href="/river.css?v=8"><script src="https://balagan.live/locale.js" defer></script></head><body>  <main class="river-page">
     <div id="game-container">
-      <canvas id="game-canvas" aria-label="River canoe. Drag or use arrow keys to steer. Press Space to paddle."></canvas>
+      <canvas id="river-3d" aria-hidden="true"></canvas><canvas id="game-canvas" aria-label="River canoe. Drag or use arrow keys to steer. Press Space to paddle."></canvas>
     </div>
 
     <!-- HUD -->
@@ -16,7 +16,7 @@
           <span class="hud-label">Treasures</span>
           <span id="hud-treasures" class="hud-value">0</span>
         </div>
-        <div class="hud-box" id="festival-banner" style="display:none">
+        <div class="hud-box"><label class="hud-label" for="hull-meter">Hull</label><meter id="hull-meter" min="0" max="100" low="35" value="100"></meter></div><div class="hud-box" id="festival-banner" style="display:none">
           <span class="hud-label">🏮 Festival</span>
           <span id="festival-timer" class="hud-value">--:--</span>
         </div>
@@ -24,7 +24,7 @@
 
       <div class="hud-bottom">
         <button id="btn-paddle" class="hud-btn paddle" title="Paddle (Space)" data-l10n="Paddle">Paddle</button>
-        <button id="btn-collection" class="hud-btn" data-l10n="Collection">Collection</button><button id="btn-fish" class="hud-btn" title="Fish (F)" data-l10n="Fish">Fish</button>
+        <button id="btn-collection" class="hud-btn" data-l10n="Collection">Collection</button><button id="btn-view" class="hud-btn" hidden>First-person view</button>
         <button id="btn-chat" class="hud-btn" title="Wave (C)" data-l10n="Wave">Wave</button>
         <button id="btn-lantern" class="hud-btn" title="Release Lantern (L)" data-l10n="Lantern">Lantern</button>
         <button id="btn-mute" class="hud-btn" title="Mute (M)" data-l10n="Sound">Sound</button>
@@ -64,4 +64,4 @@
       </div>
     </div>
   </main>
-<script type="module">import {DriftlineGame} from "/river.js?v=7"; const game=new DriftlineGame({canvas:document.querySelector("#game-canvas")}); game.start();</script></body></html>
+<script type="module">import {DriftlineGame} from "/river.js?v=8"; const game=new DriftlineGame({canvas:document.querySelector("#game-canvas")}); game.start();</script></body></html>

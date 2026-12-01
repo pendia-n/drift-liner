@@ -1,3 +1,4 @@
+import { createRiverView } from './river-view';
 /**
  * Driftline Game Engine
  * Cozy river drifting — Canvas 2D, no fail states, pure vibes.
@@ -37,17 +38,6 @@ interface Lantern {
   size: number;
 }
 
-interface Fish {
-  x: number;
-  y: number;
-  depth: number;
-  speed: number;
-  direction: number;
-  hue: number;
-  size: number;
-  hooked: boolean;
-}
-
 interface Ripple {
   x: number;
   y: number;
@@ -64,8 +54,7 @@ interface GameConfig {
 
 // ---------- Constants ----------
 const BANK_WIDTH_RATIO = 0.2;
-const DRIFT_SPEED = 2.05;
-const FISHING_SPOT_DURATION = 8000;
+const DRIFT_SPEED = 1.02;
 const FESTIVAL_INTERVAL = 180000; // 3 min
 const FESTIVAL_DURATION = 60000;  // 1 min
 
@@ -176,17 +165,6 @@ class CozyAudio {
     this.pluck(523, 0.2, 'sine', 0.1);
     setTimeout(() => this.pluck(659, 0.25, 'sine', 0.08), 80);
     setTimeout(() => this.pluck(784, 0.35, 'sine', 0.06), 160);
-  }
-
-  fishBite() {
-    this.pluck(880, 0.1, 'square', 0.06);
-  }
-
-  fishCatch() {
-    this.pluck(392, 0.15, 'triangle', 0.1);
-    setTimeout(() => this.pluck(523, 0.2, 'triangle', 0.1), 100);
-    setTimeout(() => this.pluck(659, 0.3, 'triangle', 0.1), 200);
-    setTimeout(() => this.pluck(784, 0.5, 'sine', 0.08), 300);
   }
 
   lanternRelease() {
@@ -309,6 +287,9 @@ export class DriftlineGame {
   private paddleUntil = 0;
   private paddlePower = 0;
   private scrapeUntil = 0;
+  private integrity = 100;
+  private firstPerson = false;
+  private view?: ReturnType<typeof createRiverView>;
   private targetX = 0;
   private targetY = 0;
   private bobPhase = 0;
@@ -318,7 +299,6 @@ export class DriftlineGame {
   private treasures: Treasure[] = [];
   private floaters: Floater[] = [];
   private lanterns: Lantern[] = [];
-  private fishes: Fish[] = [];
   private ripples: Ripple[] = [];
   private rocks: RiverRock[] = [];
   private flow = DRIFT_SPEED;
@@ -332,9 +312,6 @@ export class DriftlineGame {
   private journal = document.getElementById('hud-current');
 
   // Fishing
-  private fishing = false;
-  private fishingSpot: { x: number; y: number; startTime: number } | null = null;
-  private hookedFish: Fish | null = null;
 
   // Festival
   private festivalActive = false;
@@ -361,6 +338,21 @@ export class DriftlineGame {
   constructor(config: GameConfig) {
     this.canvas = config.canvas;
     this.ctx = this.canvas.getContext('2d')!;
+    const webgl=document.querySelector<HTMLCanvasElement>('#river-3d');
+    const viewpoint=document.querySelector<HTMLButtonElement>('#btn-view');
+    if(webgl&&viewpoint){
+      try{
+        this.view=createRiverView(webgl);
+        webgl.classList.add('visible');
+        this.canvas.classList.add('input-only');
+        viewpoint.hidden=false;
+        viewpoint.addEventListener('click',()=>{
+          this.firstPerson=!this.firstPerson;
+          const name=this.firstPerson?'Chase view':'First-person view';
+          viewpoint.dataset.l10n=name;viewpoint.textContent=name;
+        });
+      }catch{webgl.hidden=true;}
+    }
 
     // HUD refs
     this.hudDistance = document.getElementById('hud-distance')!;
@@ -422,7 +414,6 @@ export class DriftlineGame {
       this.keys.add(e.code);
       if(e.repeat)return;
       if(e.code==='Space')this.paddle();
-      if (e.code === 'KeyF') this.toggleFishing();
       if (e.code === 'KeyC') this.wave();
       if (e.code === 'KeyL') this.releaseLantern();
       if (e.code === 'KeyM') this.toggleMute();
@@ -432,6 +423,11 @@ export class DriftlineGame {
 
     const point = (event: PointerEvent) => {
       const rect = this.canvas.getBoundingClientRect();
+      if(this.view){
+        this.mouseX=this.w/2+(event.clientX-rect.left-rect.width*.5)*1.13;
+        this.mouseY=this.playerY;
+        return;
+      }
       const horizon=this.h*.10;
       const projected=Math.max(0,Math.min(1,(event.clientY-rect.top-horizon)/(this.h-horizon)));
       this.mouseY=this.h*(1.9*projected/(1+.9*projected));
@@ -454,7 +450,6 @@ export class DriftlineGame {
     document.getElementById('btn-paddle')?.addEventListener('click',()=>this.paddle());
 
     // Buttons
-    document.getElementById('btn-fish')?.addEventListener('click', () => this.toggleFishing());
     document.getElementById('btn-chat')?.addEventListener('click', () => this.wave());
     document.getElementById('btn-lantern')?.addEventListener('click', () => this.releaseLantern());
     document.getElementById('btn-mute')?.addEventListener('click', () => this.toggleMute());
@@ -479,10 +474,7 @@ export class DriftlineGame {
     for (let i = 0; i < 4; i++) {
       this.spawnFloater();
     }
-    // Spawn fish
-    for (let i = 0; i < 6; i++) {
-      this.spawnFish();
-    }
+
   }
 
   private spawnTreasure() {
@@ -520,19 +512,6 @@ export class DriftlineGame {
     });
   }
 
-  private spawnFish() {
-    this.fishes.push({
-      x: this.riverLeft + 20 + this.rng() * (this.riverRight - this.riverLeft - 40),
-      y: this.h + 50 + this.rng() * 200,
-      depth: 0.3 + this.rng() * 0.7,
-      speed: 0.5 + this.rng() * 1,
-      direction: this.rng() > 0.5 ? 1 : -1,
-      hue: 160 + this.rng() * 80,
-      size: 6 + this.rng() * 10,
-      hooked: false,
-    });
-  }
-
   // ---------- Public Actions ----------
   start() {
     this.running = true;
@@ -548,26 +527,7 @@ export class DriftlineGame {
   // ---------- Game Actions ----------
   private paddle() {
     this.paddleUntil=Date.now()+1550;
-    if(this.fishing)this.toggleFishing();
     this.audio.splash();
-  }
-
-  private toggleFishing() {
-    if (this.fishing) {
-      this.fishing = false;
-      this.fishingSpot = null;
-      this.hookedFish = null;
-      this.addFeed('You reel in your line.');
-    } else {
-      this.fishing = true;
-      this.fishingSpot = {
-        x: this.playerX,
-        y: this.playerY - 40,
-        startTime: Date.now(),
-      };
-      this.addFeed('You cast a line and ease into the current.');
-      this.audio.splash();
-    }
   }
 
   private wave() {
@@ -696,7 +656,7 @@ export class DriftlineGame {
     this.current += (this.currentTarget - this.current) * .027;
     const surge = Math.max(0,Math.sin(this.worldOffset/500-.52)) ** 2;
     this.rapid += (surge - this.rapid)*.015;
-    const paddling=(this.keys.has('Space') || now<this.paddleUntil)&&!this.fishing;
+    const paddling=this.keys.has('Space') || now<this.paddleUntil;
     this.paddlePower += ((paddling?1:0)-this.paddlePower)*.10;
     this.boatLean += (Math.max(-.5,Math.min(.5,(this.targetX-this.playerX)*.021 + this.current*.1))-this.boatLean)*.19;
     this.playerX = Math.max(this.riverLeft + 17, Math.min(this.riverRight - 17, this.playerX + (this.targetX - this.playerX) * .093 + this.current * 1.25));
@@ -704,8 +664,9 @@ export class DriftlineGame {
 
     this.bobPhase += .07 + this.paddlePower*.13;
     const bobY = Math.sin(this.bobPhase) * 2;
-    const base = DRIFT_SPEED + this.rapid*1.65 + this.paddlePower*1.95;
-    const targetFlow = this.fishing ? .72 : now<this.scrapeUntil ? base*.53 : base;
+    const difficulty=1-Math.exp(-this.distance/650);
+    const base=DRIFT_SPEED+difficulty*1.65+this.rapid*(.35+difficulty*1.45)+this.paddlePower*1.25;
+    const targetFlow = now<this.scrapeUntil ? base*.53 : base;
     this.flow += (targetFlow-this.flow)*.11;
     const flow=this.flow;
     this.distance += flow*.095;
@@ -716,7 +677,7 @@ export class DriftlineGame {
       if(this.wake.length>34)this.wake.shift();
     }
     if(this.journal){
-      this.journal.textContent=this.fishing?'Fishing pool':paddling?'Paddling':this.rapid>.45?'Rapids':'Flowing';
+      this.journal.textContent=paddling?'Paddling':this.rapid>.45?'Rapids':'Flowing';
       document.getElementById('hud-flow-rate')!.textContent=(flow*.095*60).toFixed(0)+' m/s';
     }
 
@@ -725,6 +686,7 @@ export class DriftlineGame {
       const gap=Math.hypot((this.playerX-rock.x)*1.25,this.playerY-rock.y);
       if(gap<rock.r+17 && now>this.scrapeUntil){
         this.scrapeUntil=now+1020;
+        this.damage(25);
         const side=this.playerX>=rock.x?1:-1;
         this.targetX=this.playerX+side*(rock.r+27);
         this.ripples.push({x:rock.x,y:rock.y,radius:8,maxRadius:40,alpha:.7});
@@ -735,7 +697,7 @@ export class DriftlineGame {
     while(this.rocks.length<3){
       const side=this.rng()>.5?.24:.77;
       const x=this.riverLeft+(this.riverRight-this.riverLeft)*side;
-      this.rocks.push({x,y:Math.min(-80,...this.rocks.map(r=>r.y))-390-this.rng()*190,r:15+this.rng()*15,tilt:this.rng()});
+      this.rocks.push({x,y:Math.min(-80,...this.rocks.map(r=>r.y))-(410-difficulty*225)-this.rng()*150,r:15+this.rng()*15,tilt:this.rng()});
     }
 
     // Treasures drift down (river flows toward player)
@@ -770,6 +732,12 @@ export class DriftlineGame {
     this.floaters.forEach(f => {
       f.y += flow*.77 + f.vy*.12;
       f.x = Math.max(this.riverLeft + 24, Math.min(this.riverRight - 24, f.x + f.vx + Math.sin(f.y * .01)*.3));
+      if(now>this.scrapeUntil&&Math.hypot((this.playerX-f.x)*1.23,this.playerY-f.y)<33){
+        this.scrapeUntil=now+980;
+        this.targetX+=Math.sign(this.playerX-f.x||1)*40;
+        this.damage(15);
+        this.audio.splash();
+      }
       // Occasionally say something
       if (Math.random() < 0.00025) {
         this.addFeed(`${f.name} ${WAVE_MESSAGES[Math.floor(Math.random() * WAVE_MESSAGES.length)]}`);
@@ -778,60 +746,10 @@ export class DriftlineGame {
     this.floaters = this.floaters.filter(f => f.y < this.h + 100);
     while (this.floaters.length < 3) this.spawnFloater();
 
-    if (this.fishingSpot && this.fishing && Math.random()<.027 && this.fishes.length<9){
-      this.spawnFish();
-      const fish=this.fishes.at(-1)!;
-      fish.x=this.fishingSpot.x+(this.rng()<.5?-1:1)*44;
-      fish.direction=fish.x<this.fishingSpot.x?1:-1;fish.y=this.fishingSpot.y+this.rng()*10;
+    if(!this.integrity){
+      this.resetRun();
+      return;
     }
-    // Fish swim
-    this.fishes.forEach(f => {
-      f.x += f.speed * f.direction;
-      f.y -= 0.15; // slight upward drift
-      if (f.x < this.riverLeft + 10 || f.x > this.riverRight - 10) {
-        f.direction *= -1;
-      }
-
-      // Fishing logic
-      if (this.fishing && this.fishingSpot && !this.hookedFish) {
-        const dist = Math.hypot(f.x - this.fishingSpot.x, f.y - this.fishingSpot.y);
-        if (dist < 37 && Math.random() < 0.023) {
-          this.hookedFish = f;
-          f.hooked = true;
-          this.audio.fishBite();
-          this.addFeed('Something tugged the line!');
-        }
-      }
-    });
-
-    // Handle hooked fish
-    if (this.hookedFish && this.fishingSpot) {
-      this.hookedFish.x += (this.fishingSpot.x - this.hookedFish.x) * 0.1;
-      this.hookedFish.y += (this.fishingSpot.y - this.hookedFish.y) * 0.1;
-
-      // Reel in after delay
-      if (Date.now() - this.fishingSpot.startTime > 2000) {
-        this.audio.fishCatch();
-        this.addFeed(`Caught a shimmering fish! 🐟`);
-        this.totalTreasures += 3;
-        this.fishes = this.fishes.filter(f => f !== this.hookedFish);
-        this.hookedFish = null;
-        this.fishing = false;
-        this.fishingSpot = null;
-        this.spawnFish();
-      }
-    }
-
-    // Fishing spot timeout
-    if (this.fishingSpot && Date.now() - this.fishingSpot.startTime > FISHING_SPOT_DURATION) {
-      this.fishing = false;
-      this.fishingSpot = null;
-      this.addFeed('The fish aren\'t biting right now.');
-    }
-
-    this.fishes = this.fishes.filter(f => f.y > -50);
-    while (this.fishes.length < 5) this.spawnFish();
-
     // Lanterns rise
     this.lanterns.forEach(l => {
       l.y += l.vy;
@@ -892,8 +810,35 @@ export class DriftlineGame {
     return this.h*(.10+.90*t/(1.9-.9*t));
   }
 
+  private damage(amount:number) {
+    this.integrity=Math.max(0,this.integrity-amount);
+    const meter=document.querySelector<HTMLMeterElement>('#hull-meter');
+    if(meter)meter.value=this.integrity;
+  }
+
+  private resetRun() {
+    this.addFeed('Canoe damaged. A new run has started.');
+    this.integrity=100;
+    this.damage(0);
+    this.distance=this.worldOffset=this.rapid=this.current=this.currentTarget=0;
+    this.flow=DRIFT_SPEED;this.scrapeUntil=0;
+    this.playerX=this.targetX=this.w*.5;this.playerY=this.targetY=this.h*.6;
+    this.wake=[];this.rocks=[];this.treasures=[];this.floaters=[];this.ripples=[];
+    this.riverSeed=(this.riverSeed+1)>>>0;this.rng=mulberry32(this.riverSeed);
+    this.spawnInitialWorld();
+  }
+
   // ---------- Render ----------
   private render() {
+    if(this.view){
+      this.view.render({
+        width:this.w,height:this.h,left:this.riverLeft,right:this.riverRight,offset:this.worldOffset,
+        lean:this.boatLean,paddle:this.paddlePower,player:{x:this.playerX,y:this.playerY},
+        bend:y=>this.bend(y),firstPerson:this.firstPerson,
+        rocks:this.rocks,canoes:this.floaters,treasures:this.treasures,
+      });
+      return;
+    }
     const ctx=this.terrain.getContext('2d')!;
     const out=this.ctx;
 
@@ -984,27 +929,6 @@ export class DriftlineGame {
       ctx.stroke();
     });
 
-    // Fish (underwater, semi-transparent)
-    this.fishes.forEach(f => {
-      ctx.save();
-      ctx.globalAlpha = 0.4 * f.depth;
-      ctx.translate(f.x + this.bend(f.y), f.y);
-      ctx.scale(f.direction, 1);
-      ctx.fillStyle = `hsl(${f.hue}, 60%, 55%)`;
-      // Simple fish shape
-      ctx.beginPath();
-      ctx.ellipse(0, 0, f.size, f.size * 0.4, 0, 0, Math.PI * 2);
-      ctx.fill();
-      // Tail
-      ctx.beginPath();
-      ctx.moveTo(-f.size, 0);
-      ctx.lineTo(-f.size - 5, -4);
-      ctx.lineTo(-f.size - 5, 4);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    });
-
     // Treasures
     this.treasures.forEach(t => {
       const bobY = Math.sin(t.bobPhase) * 4;
@@ -1040,26 +964,6 @@ export class DriftlineGame {
         ctx.lineTo(b.x+this.bend(by)+side*(6+to*.11),by);
         ctx.stroke();
       }
-    }
-
-    // Fishing line
-    if (this.fishing && this.fishingSpot) {
-      ctx.strokeStyle = 'rgba(240,230,211,0.5)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(this.playerX + this.bend(this.playerY), this.playerY - 15);
-      ctx.lineTo(this.fishingSpot.x + this.bend(this.fishingSpot.y), this.fishingSpot.y);
-      ctx.stroke();
-
-      // Bobber
-      ctx.beginPath();
-      ctx.arc(this.fishingSpot.x + this.bend(this.fishingSpot.y), this.fishingSpot.y, 4, 0, Math.PI * 2);
-      ctx.fillStyle = '#d4a853';
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(this.fishingSpot.x + this.bend(this.fishingSpot.y), this.fishingSpot.y - 2, 2, 0, Math.PI * 2);
-      ctx.fillStyle = '#f0e6d3';
-      ctx.fill();
     }
 
     // Passing paddlers are local characters.
