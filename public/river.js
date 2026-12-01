@@ -273,6 +273,8 @@ function keepsake(ctx, name) {
 export class DriftlineGame {
     canvas;
     ctx;
+    terrain = document.createElement('canvas');
+    wake = [];
     audio = new CozyAudio();
     raf = 0;
     running = false;
@@ -364,6 +366,9 @@ export class DriftlineGame {
         this.canvas.width = this.w * ratio;
         this.canvas.height = this.h * ratio;
         this.ctx.scale(ratio, ratio);
+        this.terrain.width = Math.ceil(this.w);
+        this.terrain.height = Math.ceil(this.h);
+        this.wake.length = 0;
         this.riverLeft = this.w * BANK_WIDTH_RATIO;
         this.riverRight = this.w * (1 - BANK_WIDTH_RATIO);
         for (const rock of this.rocks)
@@ -404,8 +409,11 @@ export class DriftlineGame {
         window.addEventListener('keyup', (e) => this.keys.delete(e.code));
         const point = (event) => {
             const rect = this.canvas.getBoundingClientRect();
-            this.mouseX = event.clientX - rect.left;
-            this.mouseY = event.clientY - rect.top;
+            const horizon = this.h * .10;
+            const projected = Math.max(0, Math.min(1, (event.clientY - rect.top - horizon) / (this.h - horizon)));
+            this.mouseY = this.h * (1.9 * projected / (1 + .9 * projected));
+            const scale = this.depthScale(this.mouseY);
+            this.mouseX = this.w / 2 + (event.clientX - rect.left - this.w / 2) / scale;
         };
         let pointer = null;
         this.canvas.addEventListener('pointerdown', event => {
@@ -679,6 +687,12 @@ export class DriftlineGame {
         const flow = this.flow;
         this.distance += flow * .095;
         this.worldOffset += flow;
+        const tail = this.wake[this.wake.length - 1];
+        if (!tail || this.worldOffset - tail.offset > 6) {
+            this.wake.push({ x: this.playerX, y: this.playerY, offset: this.worldOffset, power: this.paddlePower });
+            if (this.wake.length > 34)
+                this.wake.shift();
+        }
         if (this.journal) {
             this.journal.textContent = this.fishing ? 'Fishing pool' : paddling ? 'Paddling' : this.rapid > .45 ? 'Rapids' : 'Flowing';
             document.getElementById('hud-flow-rate').textContent = (flow * .095 * 60).toFixed(0) + ' m/s';
@@ -838,9 +852,15 @@ export class DriftlineGame {
         const phase = (this.worldOffset - y) / 290;
         return Math.min(42, this.w * .09) * (Math.sin(phase) * .72 + Math.sin(phase * .47 + 1) * .28);
     }
+    depthScale(y) { return .48 + .66 * Math.max(0, Math.min(1, y / this.h)); }
+    projectedY(y) {
+        const t = y / this.h;
+        return this.h * (.10 + .90 * t / (1.9 - .9 * t));
+    }
     // ---------- Render ----------
     render() {
-        const ctx = this.ctx;
+        const ctx = this.terrain.getContext('2d');
+        const out = this.ctx;
         const land = ctx.createLinearGradient(0, 0, this.w, this.h);
         land.addColorStop(0, '#607850');
         land.addColorStop(.55, '#32584f');
@@ -999,6 +1019,23 @@ export class DriftlineGame {
             keepsake(ctx, t.name);
             ctx.restore();
         });
+        // Wake originates at previous stern positions and widens as it drifts.
+        for (const side of [-1, 1]) {
+            for (let i = 1; i < this.wake.length; i++) {
+                const a = this.wake[i - 1], b = this.wake[i];
+                const from = this.worldOffset - a.offset, to = this.worldOffset - b.offset;
+                const alpha = Math.max(0, 1 - from / 210) * (.33 + b.power * .37);
+                if (alpha <= 0)
+                    continue;
+                const ay = a.y + from + 25, by = b.y + to + 25;
+                ctx.strokeStyle = `rgba(216,252,239,${alpha})`;
+                ctx.lineWidth = 1.5 + b.power;
+                ctx.beginPath();
+                ctx.moveTo(a.x + this.bend(ay) + side * (6 + from * .11), ay);
+                ctx.lineTo(b.x + this.bend(by) + side * (6 + to * .11), by);
+                ctx.stroke();
+            }
+        }
         // Fishing line
         if (this.fishing && this.fishingSpot) {
             ctx.strokeStyle = 'rgba(240,230,211,0.5)';
@@ -1069,5 +1106,34 @@ export class DriftlineGame {
         vignette.addColorStop(1, 'rgba(10, 25, 35, 0.4)');
         ctx.fillStyle = vignette;
         ctx.fillRect(0, 0, this.w, this.h);
+        const sky = out.createLinearGradient(0, 0, 0, this.h * .22);
+        sky.addColorStop(0, '#749eab');
+        sky.addColorStop(1, '#c9ddbb');
+        out.fillStyle = sky;
+        out.fillRect(0, 0, this.w, this.h);
+        for (let y = 0; y < this.h; y += 3) {
+            const bottom = Math.min(this.h, y + 3);
+            const width = this.w * this.depthScale((y + bottom) / 2);
+            const top = this.projectedY(y);
+            out.drawImage(this.terrain, 0, y, this.w, bottom - y, (this.w - width) / 2, top, width, this.projectedY(bottom) - top + .7);
+        }
+        // Raised bank trees use the same depth as their roots, with vertical trunks and canopies.
+        const spacing = 61;
+        for (let y = this.worldOffset % spacing - spacing; y < this.h + 35; y += spacing) {
+            if (y < 0)
+                continue;
+            const depth = this.depthScale(y), foot = this.projectedY(y);
+            for (const side of [-1, 1]) {
+                const bank = side < 0 ? this.riverLeft : this.riverRight;
+                const root = this.w / 2 + (bank + this.bend(y) + side * (20 + 17 * Math.sin((y - this.worldOffset) * .061)) - this.w / 2) * depth;
+                const height = (37 + 12 * Math.cos((y - this.worldOffset) * .077 + side)) * depth;
+                oval(out, root + 6 * depth, foot + 2, 18 * depth, 5 * depth, '#102d316c');
+                out.fillStyle = '#594435';
+                out.fillRect(root - 2 * depth, foot - height * .61, 4 * depth, height * .61);
+                oval(out, root, foot - height * .74, 18 * depth, height * .37, '#285446');
+                oval(out, root - 4 * depth, foot - height * .87, 15 * depth, height * .31, '#4c7852');
+                oval(out, root - 7 * depth, foot - height, 10 * depth, height * .16, '#78945d');
+            }
+        }
     }
 }
