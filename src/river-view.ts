@@ -9,16 +9,27 @@ type RiverView = {
 };
 
 export function createRiverView(canvas: HTMLCanvasElement) {
- const renderer = new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});
+ const renderer = new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
  renderer.setPixelRatio(Math.min(1.35,window.devicePixelRatio || 1));
  renderer.toneMapping=T.ACESFilmicToneMapping;
- renderer.toneMappingExposure=1.38;
+ renderer.toneMappingExposure=1.02;
  const scene = new T.Scene();
- scene.background=new T.Color('#a9cab7');
- scene.fog=new T.FogExp2('#a9cab7',.024);
- scene.add(new T.HemisphereLight('#fdf4d0','#395653',2.4));
- const sun=new T.DirectionalLight('#fff0c1',2.9);sun.position.set(-14,28,-33);scene.add(sun);
+ scene.background=new T.Color('#bed6d1');
+ scene.fog=new T.FogExp2('#bed6d1',.013);
+ scene.add(new T.HemisphereLight('#fdf4d0','#183d3a',1.45));
+ const sun=new T.DirectionalLight('#fff0c1',2.15);sun.position.set(-14,28,-33);scene.add(sun);
+ const rim=new T.DirectionalLight('#c6e7dc',.75);rim.position.set(13,9,7);scene.add(rim);
  const camera = new T.PerspectiveCamera(54,1,.09,151);
+ for(let layer=0;layer<2;layer++){
+  const ridge=new T.Shape();ridge.moveTo(-170,-6);
+  for(let i=0;i<=42;i++){
+   const x=-170+i*340/42,y=7+layer*7+Math.sin(i*.47+layer*2)*5+Math.cos(i*.93)*2;
+   if(i===0)ridge.lineTo(x,y);else ridge.quadraticCurveTo(x-3,y+1,x,y);
+  }
+  ridge.lineTo(170,-6);ridge.closePath();
+  const hill=new T.Mesh(new T.ShapeGeometry(ridge),new T.MeshBasicMaterial({color:layer?'#9db7b1':'#7f9e96',fog:false}));hill.position.z=-109-layer*16;scene.add(hill);
+ }
+
  const target=new T.Vector3(),eye=new T.Vector3();
  const resize=new ResizeObserver(()=>{
   const w=canvas.clientWidth,h=canvas.clientHeight;
@@ -26,7 +37,7 @@ export function createRiverView(canvas: HTMLCanvasElement) {
   renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
  });
  resize.observe(canvas);
- const material=(color:string,roughness=.85)=>new T.MeshStandardMaterial({color,roughness,flatShading:true,side:T.DoubleSide});
+ const material=(color:string,roughness=.85)=>new T.MeshStandardMaterial({color,roughness,flatShading:false,side:T.DoubleSide});
  function landTexture(colors:string[]) {
   const size=256, tile=document.createElement('canvas');
   tile.width=tile.height=size;
@@ -78,14 +89,14 @@ export function createRiverView(canvas: HTMLCanvasElement) {
       float nearBank=pow(abs(vEdge.x-.5)*2.0,5.5);
       float cloth=sin(p.x*.62+sin(p.y*.38)*1.3)*sin(p.y*.58+cos(p.x*.43));
       vec3 water=mix(vec3(.045,.195,.211),vec3(.18,.37,.31),nearBank*.87);
-      vec3 sky=mix(vec3(.37,.56,.47),vec3(.63,.65,.49),clamp(.65+a*.22+b*.15,0.,1.));
+      vec3 sky=mix(vec3(.10,.21,.23),vec3(.29,.43,.43),clamp(.65+a*.22+b*.15,0.,1.));
       vec3 reflection=reflect(-sight,N);
       float sun=pow(max(0.0,dot(reflection,normalize(vec3(-.32,.42,-.85)))),34.0);
-      float ripples=pow(.5+.5*sin(p.y*4.8+a*.81+p.x*.15),10.0);
+      float ripples=pow(.5+.5*sin(p.y*3.1+a*1.7+b*.9+p.x*.85),16.0);
       float foam=smoothstep(.78,.97,nearBank+cloth*.18+c*.08)*ripples;
       float shoal=pow(max(0.,cloth),2.)*nearBank*(1.-grazing)*.18;
-      vec3 surface=mix(water,sky,grazing*.78)+vec3(.89,.71,.36)*sun*.57+vec3(.42,.55,.44)*(foam*.20+shoal)+ripples*.029;
-      surface=mix(surface,vec3(.52,.67,.54),smoothstep(20.,91.,distance(cameraPosition,vSurface))*.86);
+      vec3 surface=mix(water,sky,grazing*.53)+vec3(.89,.83,.66)*sun*.26+vec3(.42,.55,.44)*(foam*.20+shoal)+ripples*.010;
+      surface=mix(surface,vec3(.44,.62,.62),smoothstep(32.,115.,distance(cameraPosition,vSurface))*.53);
       gl_FragColor=vec4(surface,1.);
       #include <colorspace_fragment>
     }
@@ -105,7 +116,7 @@ export function createRiverView(canvas: HTMLCanvasElement) {
   const inner=material('#e4aa64',.43);
   const gunnel=material('#f5cc8d',.43);
   const points=[];const outside=[];const inside=[];
-  const sides=14;
+  const sides=42;
   for(let i=0;i<=sides;i++){
    const k=i/sides, width=.067+.64*Math.sin(k*Math.PI)**.72, z=(.5-k)*3.25;
    points.push(-width,.19,z,-width*.69,-.27,z,width*.69,-.27,z,width,.19,z,-width*.88,.15,z,width*.88,.15,z);
@@ -137,8 +148,8 @@ export function createRiverView(canvas: HTMLCanvasElement) {
    const carry=new T.Mesh(new T.SphereGeometry(.067,9,7),skin);
    carry.position.set(side*.34,.40,-.22);passenger.add(carry);
   }
-  const head=new T.Mesh(new T.SphereGeometry(.18,12,8),skin);head.position.y=.65;passenger.add(head);
-  const hat=new T.Mesh(new T.CylinderGeometry(.13,.21,.11,10),wood);hat.position.y=.78;passenger.add(hat);
+  const head=new T.Mesh(new T.SphereGeometry(.18,24,16),skin);head.position.y=.65;passenger.add(head);
+  const hat=new T.Mesh(new T.CylinderGeometry(.13,.21,.11,32),wood);hat.position.y=.78;passenger.add(hat);
   const oar=new T.Group();oar.position.y=.43;
   const shaft=new T.Mesh(new T.CylinderGeometry(.037,.037,2.1,8),wood);shaft.rotation.z=Math.PI/2;oar.add(shaft);
   for(const side of [-1,1]){
@@ -148,6 +159,9 @@ export function createRiverView(canvas: HTMLCanvasElement) {
   return {boat,paint,passenger,oar};
  }
  const player=canoe();
+ const boatShadeCanvas=document.createElement('canvas');boatShadeCanvas.width=boatShadeCanvas.height=64;
+ const boatPen=boatShadeCanvas.getContext('2d')!,boatGradient=boatPen.createRadialGradient(32,32,1,32,32,32);boatGradient.addColorStop(0,'#082c3c75');boatGradient.addColorStop(1,'#082c3c00');boatPen.fillStyle=boatGradient;boatPen.fillRect(0,0,64,64);
+ const boatShade=new T.Mesh(new T.PlaneGeometry(2.4,4.0),new T.MeshBasicMaterial({map:new T.CanvasTexture(boatShadeCanvas),transparent:true,depthWrite:false}));boatShade.rotation.x=-Math.PI/2;scene.add(boatShade);
  const others=Array.from({length:6},canoe);
  const rockMaterial=material('#9a9391');
  const rockGeometry=new T.IcosahedronGeometry(1,2);
@@ -160,13 +174,21 @@ export function createRiverView(canvas: HTMLCanvasElement) {
   rockTone.setHSL(.095+phase*.14,.12+(.2+y)*.12,.47+y*.095+phase*.7).toArray(colors,i*3);
  }
  rockGeometry.setAttribute('color',new T.BufferAttribute(colors,3));rockGeometry.computeVertexNormals();
- rockMaterial.vertexColors=true;
+ rockMaterial.vertexColors=true;rockMaterial.roughness=.92;
  const rocks=Array.from({length:12},()=>{
   const mesh=new T.Mesh(rockGeometry,rockMaterial);scene.add(mesh);return mesh;
  });
- const pine=new T.ConeGeometry(1,1,7);
- const trees=new T.InstancedMesh(pine,material('#ffffff'),168);
- const leaves=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),material('#ffffff'),168);
+ // A branch is a layered fan of needles with an irregular curved outline.
+ const branchShape=new T.Shape();
+ branchShape.moveTo(0,.65);
+ for(let i=1;i<=12;i++){
+  const t=i/12, side=i<=6?-1:1, u=i<=6?t*2:(1-t)*2;
+  branchShape.lineTo(side*Math.sin(u*Math.PI*.72)*(.32+.20*(i%2)),.65-u*.95);
+ }
+ branchShape.quadraticCurveTo(.12,.52,0,.65);
+ const pine=new T.ShapeGeometry(branchShape,8);
+ const trees=new T.InstancedMesh(pine,material('#ffffff'),840);
+ const leaves=new T.InstancedMesh(new T.SphereGeometry(1,12,8),material('#ffffff'),840);
  leaves.frustumCulled=false;scene.add(leaves);
  const brushwood=new T.InstancedMesh(new T.DodecahedronGeometry(1,0),material('#ffffff'),110);
  brushwood.frustumCulled=false;scene.add(brushwood);
@@ -174,6 +196,13 @@ export function createRiverView(canvas: HTMLCanvasElement) {
  const trunk=new T.InstancedMesh(new T.CylinderGeometry(.12,.2,1.3,6),wood,56);
  trunk.frustumCulled=false;scene.add(trunk);
  const dummy=new T.Object3D(), color=new T.Color();
+ const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=64;
+ const shadowPen=shadowCanvas.getContext('2d')!,shadowGradient=shadowPen.createRadialGradient(32,32,1,32,32,32);
+ shadowGradient.addColorStop(0,'rgba(15,43,35,.30)');shadowGradient.addColorStop(.4,'rgba(15,43,35,.15)');shadowGradient.addColorStop(1,'rgba(15,43,35,0)');
+ shadowPen.fillStyle=shadowGradient;shadowPen.fillRect(0,0,64,64);
+ const shadeMap=new T.CanvasTexture(shadowCanvas);
+ const shades=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:shadeMap,transparent:true,depthWrite:false}),56);
+ shades.frustumCulled=false;scene.add(shades);
  const curls=new T.InstancedMesh(new T.PlaneGeometry(1,.052),new T.MeshBasicMaterial({color:'#b8e4d1',transparent:true,opacity:.47,side:T.DoubleSide}),100);
  curls.frustumCulled=false;scene.add(curls);
  const tokenGeometry=new T.OctahedronGeometry(.28);
@@ -221,17 +250,22 @@ export function createRiverView(canvas: HTMLCanvasElement) {
     const x=bend(y)*unit+side*(half+4.8+(Math.sin(key*3.93+i*.7)*.5+.5)*8.4);
     const z=Z(y), height=3.0+(Math.cos(key*2.83+i)**2)*4.0;
     matrix(trunk,i,x,1.7,z,1,1,1);
-    for(let j=0;j<3;j++){
-     const n=i*3+j, wide=height*(.35-j*.073);
-     const spruce=i%5<2;
-     matrix(trees,n,x,1.3+height*(.27+j*.22),z,spruce?wide:0,spruce?height*.49:0,spruce?wide:0,0,key*.42);
-     const branchY=1.6+height*(.28+j*.15);
-     const crown=height*(.31-j*.037);
-     matrix(leaves,n,x+Math.cos(i+j*2)*.72,branchY,z+Math.sin(i+j*2)*.8,spruce?0:crown,spruce?0:crown*.77,spruce?0:crown*.88,0,key*.27);
-     trees.setColorAt(n,color.setHSL(.33+(key%5)*.021,.37,.28+j*.048));
-     leaves.setColorAt(n,color.setHSL(.248+(key%5)*.027,.43,.32+j*.065));
+    matrix(shades,i,x,1.05,z,6.4,6.4,1,-Math.PI/2,0);
+    for(let j=0;j<15;j++){
+     const n=i*15+j, spruce=i%5<2;
+     const tier=Math.floor(j/3),angle=j*2.399+key*.42;
+     const taper=1-tier*.15,spread=height*.19*taper;
+     const branchY=1.5+height*(.18+tier*.145);
+     matrix(trees,n,x+Math.cos(angle)*spread,branchY,z+Math.sin(angle)*spread,
+       spruce?height*.62*taper:0,spruce?height*.43:0,1,-.28,angle);
+     const crown=height*(.15+(j%3)*.035);
+     matrix(leaves,n,x+Math.cos(angle)*height*.23*taper,1.6+height*(.25+tier*.115),z+Math.sin(angle)*height*.23*taper,
+       spruce?0:crown*1.4,spruce?0:crown*.78,spruce?0:crown,0,angle);
+     trees.setColorAt(n,color.setHSL(.365+(key%5)*.008,.28,.18+tier*.035+(j%3)*.014));
+     leaves.setColorAt(n,color.setHSL(.27+(key%5)*.018,.31,.23+tier*.036+(j%3)*.017));
     }
    }
+   shades.instanceMatrix.needsUpdate=true;
    trunk.instanceMatrix.needsUpdate=true;trees.instanceMatrix.needsUpdate=true;
    if(trees.instanceColor)trees.instanceColor.needsUpdate=true;
    leaves.instanceMatrix.needsUpdate=true;
@@ -255,6 +289,7 @@ export function createRiverView(canvas: HTMLCanvasElement) {
    const moving=offset*.016;
    const playerX=X(avatar.x,avatar.y), roll=input.lean;
    player.boat.position.set(playerX,.31+Math.sin(moving)*.07,0);
+   boatShade.position.set(playerX,.018,0);
    player.boat.rotation.set(.02*Math.cos(moving),-roll*.52,roll*.22);
    player.passenger.visible=!firstPerson;
    player.oar.rotation.set(input.paddle*.48*Math.sin(moving*3),0,input.paddle*.21*Math.cos(moving*3));
