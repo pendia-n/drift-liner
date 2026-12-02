@@ -324,3 +324,16 @@
 #game-canvas.input-only {opacity:0}
 #btn-view[hidden] {display:none}
 #hull-meter {width:64px;height:12px}
+
+/* Keep the navigation, shared banner, and readouts together above the river. */
+.hud{justify-content:flex-start;padding-top:0;gap:.45rem}
+.mast{position:static;margin-inline:-.65rem;flex-wrap:wrap}
+.mast>a{white-space:nowrap;flex-shrink:0}
+.mast>select{min-width:0;max-width:100%}
+.hud-bottom{margin-top:auto}
+@media(max-width:460px){
+ .mast{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.32rem .62rem}
+ .mast>select{width:100%}
+ .mast>button{max-width:100%;white-space:normal}
+ .hud-top{column-gap:.33rem;row-gap:.3rem}
+}
