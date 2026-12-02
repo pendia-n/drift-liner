@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#102e38">
+  <link rel="icon" href="/drift.svg" type="image/svg+xml">
+  <title>Driftliner · River race</title>
+  <link rel="stylesheet" href="/race.css">
+  <script src="https://balagan.live/locale.js" defer></script>
+</head>
+<body>
+  <main class="race-shell">
+    <header class="topbar">
+      <a class="brand" href="/"><img src="/drift.svg" width="38" height="38" alt=""> Driftliner</a>
+      <a class="hub-link" href="https://balagan.live">Balagan ↗</a>
+    </header>
+    <section class="intro" id="intro">
+      <div>
+        <p class="eyebrow">ONE SHARED RIVER · UP TO 150 PADDLERS</p>
+        <h1>Hold your line.</h1>
+        <p class="lede">Race downstream together. A collision can shove another canoe, but only the river’s hazards can damage your hull.</p>
+      </div>
+      <div class="entry-card" id="entry-card">
+        <div class="race-stats"><span><b id="seat-count">—</b> paddlers</span><span>10 tokens to enter</span></div>
+        <p id="entry-copy">Sign in with your Balagan account to join today’s race.</p>
+        <a class="button primary" id="sign-in" href="/auth/start">Sign in with Balagan</a>
+        <button class="button primary" id="join" hidden>Enter race · 10 tokens</button>
+        <p class="fine">One race each UTC+3 day. Race closes at 00:00 and opens again at 00:05.</p>
+      </div>
+    </section>
+    <section class="race-view" id="race-view" hidden aria-label="Driftliner shared river race">
+      <canvas id="race-canvas" aria-label="Three dimensional shared river race. Use A and D or arrow keys to steer, hold Space to paddle."></canvas>
+      <div class="hud top-left"><small>HULL</small><strong><span id="hull-value">100</span>%</strong><meter id="hull-meter" min="0" max="100" value="100"></meter></div>
+      <div class="hud top-center"><small>DOWNSTREAM</small><strong id="distance">0 m</strong></div>
+      <div class="hud top-right"><small>IN THE RACE</small><strong id="alive-count">0 / 150</strong></div>
+      <div class="hud bottom-left"><small>HEALS</small><strong id="heals">Bottle 0 · Cheesecake 0 · Yogurt 0</strong><span id="tokens">0 tokens earned today</span></div>
+      <button id="view-mode" class="button ghost view-mode">Third person</button>
+      <div class="touch-controls" aria-label="Touch controls">
+        <button data-steer="-1" aria-label="Steer left">←</button>
+        <button data-paddle="true" aria-label="Paddle">Paddle</button>
+        <button data-steer="1" aria-label="Steer right">→</button>
+      </div>
+      <p class="control-hint">A / D or ← / → to steer · Hold Space to paddle · Collect 5 bottles, 10 cheesecakes or 15 yogurts to heal</p>
+    </section>
+    <section class="result" id="result" hidden>
+      <p class="eyebrow">RACE REPORT</p><h2 id="result-title">Your run is over</h2>
+      <p id="result-copy"></p><button id="return-to-lobby" class="button primary">Return to river lobby</button>
+    </section>
+    <footer><span id="status">The daily race opens at 00:05 UTC+3.</span><span id="reset-countdown"></span></footer>
+  </main>
+  <script type="module" src="/competition.js"></script>
+</body>
+</html>

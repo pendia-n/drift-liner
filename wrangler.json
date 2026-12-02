@@ -11,5 +11,18 @@
   "assets": {
     "binding": "ASSETS",
     "directory": "./public"
-  }
+  },
+  "services": [
+    { "binding": "BALAGAN", "service": "balagan" },
+    { "binding": "BALAGAN_WALLET", "service": "balagan-game-wallet" }
+  ],
+  "durable_objects": {
+    "bindings": [
+      { "name": "RACES", "class_name": "DriftRaceRoom" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["DriftRaceRoom"] }
+  ],
+  "observability": { "enabled": true }
 }
