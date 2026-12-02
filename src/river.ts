@@ -1,3 +1,4 @@
+import { riverReach } from './river-reaches';
 import { createRiverView } from './river-view';
 /**
  * Driftline Game Engine
@@ -306,6 +307,7 @@ export class DriftlineGame {
   private riverSeed = Math.floor(Math.random() * 100000);
   private rng = mulberry32(this.riverSeed);
   private worldOffset = 0;
+  private waterPhase = 0;
   private current = 0;
   private currentTarget = 0;
   private nextCurrent = Date.now() + 5000;
@@ -654,7 +656,8 @@ export class DriftlineGame {
       this.nextCurrent = now + 4700 + this.rng() * 6400;
     }
     this.current += (this.currentTarget - this.current) * .027;
-    const surge = Math.max(0,Math.sin(this.worldOffset/500-.52)) ** 2;
+    const reach=riverReach(this.worldOffset-this.playerY);
+    const surge = Math.max(0,reach.flow) * (.65+.35*Math.sin(this.worldOffset/105)**2);
     this.rapid += (surge - this.rapid)*.015;
     const paddling=this.keys.has('Space') || now<this.paddleUntil;
     this.paddlePower += ((paddling?1:0)-this.paddlePower)*.10;
@@ -665,19 +668,21 @@ export class DriftlineGame {
     this.bobPhase += .07 + this.paddlePower*.13;
     const bobY = Math.sin(this.bobPhase) * 2;
     const difficulty=1-Math.exp(-this.distance/650);
-    const base=DRIFT_SPEED+difficulty*1.65+this.rapid*(.35+difficulty*1.45)+this.paddlePower*1.25;
+    const base=DRIFT_SPEED+difficulty*1.25+this.rapid*(.8+difficulty*1.85)
+      +Math.min(0,reach.flow)*1.6+this.paddlePower*(reach.flow<0?2.45:1.25);
     const targetFlow = now<this.scrapeUntil ? base*.53 : base;
     this.flow += (targetFlow-this.flow)*.11;
     const flow=this.flow;
     this.distance += flow*.095;
     this.worldOffset += flow;
+    this.waterPhase += Math.max(.05,flow) + reach.flow*2.7;
     const tail=this.wake[this.wake.length-1];
     if(!tail||this.worldOffset-tail.offset>6){
-      this.wake.push({x:this.playerX,y:this.playerY,offset:this.worldOffset,power:this.paddlePower});
+      this.wake.push({x:this.playerX,y:this.playerY,offset:this.worldOffset,waterPhase:this.waterPhase,power:this.paddlePower});
       if(this.wake.length>34)this.wake.shift();
     }
     if(this.journal){
-      this.journal.textContent=paddling?'Paddling':this.rapid>.45?'Rapids':'Flowing';
+      this.journal.textContent=reach.name+(paddling?' · Paddling':'');
       document.getElementById('hud-flow-rate')!.textContent=(flow*.095*60).toFixed(0)+' m/s';
     }
 
@@ -820,7 +825,7 @@ export class DriftlineGame {
     this.addFeed('Canoe damaged. A new run has started.');
     this.integrity=100;
     this.damage(0);
-    this.distance=this.worldOffset=this.rapid=this.current=this.currentTarget=0;
+    this.distance=this.worldOffset=this.waterPhase=this.rapid=this.current=this.currentTarget=0;
     this.flow=DRIFT_SPEED;this.scrapeUntil=0;
     this.playerX=this.targetX=this.w*.5;this.playerY=this.targetY=this.h*.6;
     this.wake=[];this.rocks=[];this.treasures=[];this.floaters=[];this.ripples=[];
@@ -832,7 +837,7 @@ export class DriftlineGame {
   private render() {
     if(this.view){
       this.view.render({
-        width:this.w,height:this.h,left:this.riverLeft,right:this.riverRight,offset:this.worldOffset,
+        width:this.w,height:this.h,left:this.riverLeft,right:this.riverRight,offset:this.worldOffset,waterPhase:this.waterPhase,
         lean:this.boatLean,paddle:this.paddlePower,player:{x:this.playerX,y:this.playerY},
         bend:y=>this.bend(y),firstPerson:this.firstPerson,
         rocks:this.rocks,canoes:this.floaters,treasures:this.treasures,

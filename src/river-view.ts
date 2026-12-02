@@ -1,7 +1,8 @@
+import { riverElevation, riverReach } from './river-reaches';
 import * as T from 'three';
 type Position = { x: number; y: number };
 type RiverView = {
- width: number; height: number; left: number; right: number; offset: number; lean: number; paddle: number;
+ width: number; height: number; left: number; right: number; offset: number; waterPhase: number; lean: number; paddle: number;
  player: Position; bend: (y: number) => number; firstPerson: boolean;
  rocks: (Position & { r: number; tilt: number })[];
  canoes: (Position & { hue: number })[];
@@ -217,21 +218,24 @@ export function createRiverView(canvas: HTMLCanvasElement) {
  return {
   render(input:RiverView) {
    const {width,player:avatar,bend,offset,firstPerson}=input, unit=30/Math.max(500,width);
-   water.uniforms.clock.value=offset*.061;
+   const originHeight=riverElevation(offset-avatar.y);
+   const Y=(y:number)=>riverElevation(offset-y)-originHeight;
+   const reach=riverReach(offset-avatar.y);
+   water.uniforms.clock.value=input.waterPhase*.061;
    const pivot=width*.5, half=(input.right-input.left)*unit/2;
    const X=(x:number,y:number)=>(x+bend(y)-pivot)*unit;
    const Z=(y:number)=>(y-avatar.y)*.083;
    const strips=[bed,...sand,...lawn,...banks];
    for(let i=0;i<rows;i++){
-    const y=avatar.y+(i-43)*step,z=Z(y),center=bend(y)*unit;
-    bed.data.set([center-half,.0,z,center+half,.0,z],i*6);
+    const y=avatar.y+(i-43)*step,z=Z(y),center=bend(y)*unit, surface=Y(y);
+    bed.data.set([center-half,surface,z,center+half,surface,z],i*6);
     for(let s=0;s<2;s++){
      const side=s?1:-1, edge=center+half*side, world=y-offset;
      const beach=2.2+Math.sin(world*.013+s*1.6)*.92+Math.cos(world*.031)*.28;
      const rise=.8+Math.sin(world*.006+s*2)*.49;
-     sand[s].data.set([edge,.022,z,edge+side*beach,.12,z],i*6);
-     banks[s].data.set([edge+side*beach,.12,z,edge+side*(beach+2.25),rise,z],i*6);
-     lawn[s].data.set([edge+side*(beach+2.25),rise,z,edge+side*55,rise+.9,z],i*6);
+     sand[s].data.set([edge,surface+.022,z,edge+side*beach,surface+.12,z],i*6);
+     banks[s].data.set([edge+side*beach,surface+.12,z,edge+side*(beach+2.25),surface+rise,z],i*6);
+     lawn[s].data.set([edge+side*(beach+2.25),surface+rise,z,edge+side*55,surface+rise+.9,z],i*6);
     }
    }
    for(const {geo,uv} of strips){
@@ -249,17 +253,17 @@ export function createRiverView(canvas: HTMLCanvasElement) {
     const y=avatar.y-1170+Math.floor(i/4)*91+phase*.433+(i%4>1?30:0);
     const x=bend(y)*unit+side*(half+4.8+(Math.sin(key*3.93+i*.7)*.5+.5)*8.4);
     const z=Z(y), height=3.0+(Math.cos(key*2.83+i)**2)*4.0;
-    matrix(trunk,i,x,1.7,z,1,1,1);
-    matrix(shades,i,x,1.05,z,6.4,6.4,1,-Math.PI/2,0);
+    matrix(trunk,i,x,Y(y)+1.7,z,1,1,1);
+    matrix(shades,i,x,Y(y)+1.05,z,6.4,6.4,1,-Math.PI/2,0);
     for(let j=0;j<15;j++){
      const n=i*15+j, spruce=i%5<2;
      const tier=Math.floor(j/3),angle=j*2.399+key*.42;
      const taper=1-tier*.15,spread=height*.19*taper;
-     const branchY=1.5+height*(.18+tier*.145);
+     const branchY=Y(y)+1.5+height*(.18+tier*.145);
      matrix(trees,n,x+Math.cos(angle)*spread,branchY,z+Math.sin(angle)*spread,
        spruce?height*.62*taper:0,spruce?height*.43:0,1,-.28,angle);
      const crown=height*(.15+(j%3)*.035);
-     matrix(leaves,n,x+Math.cos(angle)*height*.23*taper,1.6+height*(.25+tier*.115),z+Math.sin(angle)*height*.23*taper,
+     matrix(leaves,n,x+Math.cos(angle)*height*.23*taper,Y(y)+1.6+height*(.25+tier*.115),z+Math.sin(angle)*height*.23*taper,
        spruce?0:crown*1.4,spruce?0:crown*.78,spruce?0:crown,0,angle);
      trees.setColorAt(n,color.setHSL(.365+(key%5)*.008,.28,.18+tier*.035+(j%3)*.014));
      leaves.setColorAt(n,color.setHSL(.27+(key%5)*.018,.31,.23+tier*.036+(j%3)*.017));
@@ -275,15 +279,15 @@ export function createRiverView(canvas: HTMLCanvasElement) {
     const y=avatar.y-1170+(Math.floor(i/2)*83+phase*1.2)%1250;
     const x=bend(y)*unit+side*(half+1.7+(i*37%15)*.29);
     const size=.21+(i%9)*.081;
-    matrix(brushwood,i,x,.13+size*.37,Z(y),size*1.52,size*.65,size*.8,0,i);
+    matrix(brushwood,i,x,Y(y)+.13+size*.37,Z(y),size*1.52,size*.65,size*.8,0,i);
     brushwood.setColorAt(i,color.setHSL(i%3?.26:.115,.26+i%7*.024,.35+i%8*.027));
    }
    brushwood.instanceMatrix.needsUpdate=true;
    if(brushwood.instanceColor)brushwood.instanceColor.needsUpdate=true;
    for(let i=0;i<100;i++){
-    const y=avatar.y-1180+(i*91+offset*1.12)%1250;
+    const y=avatar.y-1180+((i*91+input.waterPhase*1.12)%1250+1250)%1250;
     const x=bend(y)*unit+Math.sin(i*9.137)*half*.88;
-    matrix(curls,i,x,.025,Z(y),.55+(i%5)*.21,1,1,-Math.PI/2,Math.sin(i*7)*.17);
+    matrix(curls,i,x,Y(y)+.025,Z(y),.55+(i%5)*.21,1,1,-Math.PI/2+reach.flow*.05,Math.sin(i*7)*.17);
    }
    curls.instanceMatrix.needsUpdate=true;
    const moving=offset*.016;
@@ -296,25 +300,25 @@ export function createRiverView(canvas: HTMLCanvasElement) {
    others.forEach((rig,i)=>{
     const other=input.canoes[i];rig.boat.visible=Boolean(other);
     if(!other)return;
-    rig.boat.position.set(X(other.x,other.y),.3+Math.sin(moving+i)*.04,Z(other.y));
+    rig.boat.position.set(X(other.x,other.y),Y(other.y)+.3+Math.sin(moving+i)*.04,Z(other.y));
     rig.boat.rotation.y=Math.sin(i+other.y*.02)*.16;
     rig.paint.color.setHSL(other.hue/360,.42,.49);
    });
    rocks.forEach((mesh,i)=>{
     const rock=input.rocks[i];mesh.visible=Boolean(rock);
     if(!rock)return;
-    mesh.position.set(X(rock.x,rock.y),.12,Z(rock.y));mesh.rotation.set(.18,rock.tilt*6,.2);
+    mesh.position.set(X(rock.x,rock.y),Y(rock.y)+.12,Z(rock.y));mesh.rotation.set(.18,rock.tilt*6,.2);
     mesh.scale.set(rock.r*unit,rock.r*unit*.65,rock.r*.078);
    });
    tokens.forEach((mesh,i)=>{
     const item=input.treasures[i];mesh.visible=Boolean(item);
     if(!item)return;
-    mesh.position.set(X(item.x,item.y),.52+Math.sin(moving+i)*.13,Z(item.y));mesh.rotation.y=moving+i;
+    mesh.position.set(X(item.x,item.y),Y(item.y)+.52+Math.sin(moving+i)*.13,Z(item.y));mesh.rotation.y=moving+i;
     mesh.material.color.set(item.rarity==='legendary'?'#ffcd72':item.rarity==='rare'?'#b6aae8':'#87d8d0');
    });
    eye.set(playerX,firstPerson?1.35:4.7,firstPerson?.24:7.25);
    if(!initialized){camera.position.copy(eye);initialized=true;}else camera.position.lerp(eye,.27);
-   target.set(playerX+(bend(avatar.y-138)-bend(avatar.y))*unit*.28,firstPerson?.70:.07,firstPerson?-13:-11);
+   target.set(playerX+(bend(avatar.y-138)-bend(avatar.y))*unit*.28,Y(avatar.y-138)+(firstPerson?.70:.07),firstPerson?-13:-11);
    camera.lookAt(target);renderer.render(scene,camera);
   },
  };
