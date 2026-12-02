@@ -7,6 +7,7 @@ type RiverView = {
  rocks: (Position & { r: number; tilt: number })[];
  canoes: (Position & { hue: number })[];
  treasures: (Position & { rarity: string })[];
+ wake: (Position & { offset: number; power: number })[];
 };
 
 export function createRiverView(canvas: HTMLCanvasElement) {
@@ -206,6 +207,15 @@ export function createRiverView(canvas: HTMLCanvasElement) {
  shades.frustumCulled=false;scene.add(shades);
  const curls=new T.InstancedMesh(new T.PlaneGeometry(1,.052),new T.MeshBasicMaterial({color:'#b8e4d1',transparent:true,opacity:.47,side:T.DoubleSide}),100);
  curls.frustumCulled=false;scene.add(curls);
+ const wakePositions=new Float32Array(34*2*6*3);
+ const wakeColors=new Float32Array(34*2*6*4);
+ const wakeGeometry=new T.BufferGeometry();
+ wakeGeometry.setAttribute('position',new T.BufferAttribute(wakePositions,3));
+ wakeGeometry.setAttribute('color',new T.BufferAttribute(wakeColors,4));
+ const wakeSurface=new T.Mesh(wakeGeometry,new T.MeshBasicMaterial({
+   vertexColors:true,transparent:true,depthWrite:false,side:T.DoubleSide,
+ }));
+ wakeSurface.frustumCulled=false;scene.add(wakeSurface);
  const tokenGeometry=new T.OctahedronGeometry(.28);
  const tokens=Array.from({length:16},()=>{
   const gem=new T.Mesh(tokenGeometry,new T.MeshStandardMaterial({color:'#88d7e5',metalness:.27,roughness:.26,emissive:'#103d47'}));scene.add(gem);return gem;
@@ -290,6 +300,26 @@ export function createRiverView(canvas: HTMLCanvasElement) {
     matrix(curls,i,x,Y(y)+.025,Z(y),.55+(i%5)*.21,1,1,-Math.PI/2+reach.flow*.05,Math.sin(i*7)*.17);
    }
    curls.instanceMatrix.needsUpdate=true;
+   let wakeVertex=0;
+   for(let i=1;i<input.wake.length;i++){
+    const a=input.wake[i-1],b=input.wake[i];
+    for(const side of [-1,1]){
+     for(const [sample,outer] of [[a,0],[a,1],[b,0],[b,0],[a,1],[b,1]] as const){
+      const age=Math.max(0,offset-sample.offset);
+      const y=sample.y+age;
+      const spread=.45+age*.007+sample.power*.12;
+      const feather=.07+age*.0013;
+      const x=X(sample.x,y)+side*(spread+outer*feather);
+      const opacity=Math.max(0,1-age/205)*(.21+sample.power*.31)*(outer?.31:1);
+      wakePositions.set([x,Y(y)+.039,Z(y)],wakeVertex*3);
+      wakeColors.set([.68,.90,.82,opacity],wakeVertex*4);
+      wakeVertex++;
+     }
+    }
+   }
+   wakeGeometry.setDrawRange(0,wakeVertex);
+   wakeGeometry.attributes.position.needsUpdate=true;
+   wakeGeometry.attributes.color.needsUpdate=true;
    const moving=offset*.016;
    const playerX=X(avatar.x,avatar.y), roll=input.lean;
    player.boat.position.set(playerX,.31+Math.sin(moving)*.07,0);

@@ -678,7 +678,7 @@ export class DriftlineGame {
     this.waterPhase += Math.max(.05,flow) + reach.flow*2.7;
     const tail=this.wake[this.wake.length-1];
     if(!tail||this.worldOffset-tail.offset>6){
-      this.wake.push({x:this.playerX,y:this.playerY,offset:this.worldOffset,waterPhase:this.waterPhase,power:this.paddlePower});
+      this.wake.push({x:this.playerX,y:this.playerY,offset:this.worldOffset,power:this.paddlePower});
       if(this.wake.length>34)this.wake.shift();
     }
     if(this.journal){
@@ -840,7 +840,7 @@ export class DriftlineGame {
         width:this.w,height:this.h,left:this.riverLeft,right:this.riverRight,offset:this.worldOffset,waterPhase:this.waterPhase,
         lean:this.boatLean,paddle:this.paddlePower,player:{x:this.playerX,y:this.playerY},
         bend:y=>this.bend(y),firstPerson:this.firstPerson,
-        rocks:this.rocks,canoes:this.floaters,treasures:this.treasures,
+        rocks:this.rocks,canoes:this.floaters,treasures:this.treasures,wake:this.wake,
       });
       return;
     }
