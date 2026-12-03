@@ -13,6 +13,7 @@ type RiverView = {
 export function createRiverView(canvas: HTMLCanvasElement) {
  const renderer = new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
  renderer.setPixelRatio(Math.min(1,window.devicePixelRatio || 1));
+ renderer.info.autoReset=false;
  renderer.toneMapping=T.ACESFilmicToneMapping;
  renderer.toneMappingExposure=1.02;
  const scene = new T.Scene();
@@ -33,12 +34,16 @@ export function createRiverView(canvas: HTMLCanvasElement) {
  }
 
  const target=new T.Vector3(),eye=new T.Vector3();
- const resize=new ResizeObserver(()=>{
-  const w=canvas.clientWidth,h=canvas.clientHeight;
+ const resizeRenderer=()=>{
+  const bounds=canvas.getBoundingClientRect();
+  const w=Math.round(bounds.width)||window.innerWidth,h=Math.round(bounds.height)||window.innerHeight;
   if(!w||!h)return;
   renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
- });
+ };
+ const resize=new ResizeObserver(resizeRenderer);
  resize.observe(canvas);
+ window.addEventListener('resize',resizeRenderer,{passive:true});
+ resizeRenderer();
  const material=(color:string,roughness=.85)=>new T.MeshStandardMaterial({color,roughness,flatShading:false,side:T.DoubleSide});
  function landTexture(colors:string[]) {
   const size=256, tile=document.createElement('canvas');
@@ -382,7 +387,9 @@ export function createRiverView(canvas: HTMLCanvasElement) {
    const shake=input.impact;
    camera.position.x+=Math.sin(performance.now()*.085)*shake*.13;
    camera.position.y+=Math.cos(performance.now()*.071)*shake*.055;
-   camera.lookAt(target);renderer.render(scene,camera);
+   camera.lookAt(target);renderer.info.reset();renderer.render(scene,camera);
+   // A clear-color-only frame must never hide the working 2D river renderer.
+   return renderer.info.render.calls>0;
   },
  };
 }

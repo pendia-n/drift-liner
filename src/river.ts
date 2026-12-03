@@ -836,13 +836,21 @@ export class DriftlineGame {
   // ---------- Render ----------
   private render() {
     if(this.view){
-      this.view.render({
-        width:this.w,height:this.h,left:this.riverLeft,right:this.riverRight,offset:this.worldOffset,waterPhase:this.waterPhase,
-        lean:this.boatLean,paddle:this.paddlePower,player:{x:this.playerX,y:this.playerY},
-        bend:y=>this.bend(y),firstPerson:this.firstPerson,
-        rocks:this.rocks,canoes:this.floaters,treasures:this.treasures,wake:this.wake,
-      });
-      return;
+      try {
+        const drewScene=this.view.render({
+          width:this.w,height:this.h,left:this.riverLeft,right:this.riverRight,offset:this.worldOffset,waterPhase:this.waterPhase,
+          lean:this.boatLean,paddle:this.paddlePower,player:{x:this.playerX,y:this.playerY},
+          bend:y=>this.bend(y),firstPerson:this.firstPerson,
+          rocks:this.rocks,canoes:this.floaters,treasures:this.treasures,wake:this.wake,
+        });
+        if(drewScene)return;
+      } catch {
+        // Keep the 2D river available if WebGL fails after initialization.
+      }
+      this.view=undefined;
+      this.canvas.classList.remove('input-only');
+      const webgl=document.querySelector<HTMLCanvasElement>('#river-3d');
+      if(webgl){webgl.classList.remove('visible');webgl.hidden=true;}
     }
     const ctx=this.terrain.getContext('2d')!;
     const out=this.ctx;
