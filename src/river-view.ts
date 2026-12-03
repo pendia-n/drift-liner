@@ -257,16 +257,16 @@ export function createRiverView(canvas: HTMLCanvasElement) {
     geo.attributes.uv.needsUpdate=true;
     if(geo!==bed.geo)geo.computeVertexNormals();
    }
-   const phase=offset%210, base=Math.floor(offset/210);
+   const firstTreeRow=Math.floor((avatar.y-offset)/91)-13;
    for(let i=0;i<56;i++){
-    const side=i%2?1:-1, key=base*137+Math.floor(i/2);
-    const y=avatar.y-1170+Math.floor(i/4)*91+phase*.433+(i%4>1?30:0);
-    const x=bend(y)*unit+side*(half+4.8+(Math.sin(key*3.93+i*.7)*.5+.5)*8.4);
-    const z=Z(y), height=3.0+(Math.cos(key*2.83+i)**2)*4.0;
+    const side=i%2?1:-1,slot=i%4,row=firstTreeRow+Math.floor(i/4),key=row*137+slot;
+    const y=offset+row*91+(slot>1?30:0);
+    const x=bend(y)*unit+side*(half+4.8+(Math.sin(key*3.93+slot*.7)*.5+.5)*8.4);
+    const z=Z(y), height=3.0+(Math.cos(key*2.83+slot)**2)*4.0;
     matrix(trunk,i,x,Y(y)+1.7,z,1,1,1);
     matrix(shades,i,x,Y(y)+1.05,z,6.4,6.4,1,-Math.PI/2,0);
     for(let j=0;j<15;j++){
-     const n=i*15+j, spruce=i%5<2;
+     const n=i*15+j, spruce=Math.abs(key%5)<2;
      const tier=Math.floor(j/3),angle=j*2.399+key*.42;
      const taper=1-tier*.15,spread=height*.19*taper;
      const branchY=Y(y)+1.5+height*(.18+tier*.145);
