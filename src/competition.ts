@@ -27,7 +27,7 @@ function paint(){
   const now=performance.now(), source=state.player;
   const dt=Math.min(.05,Math.max(0,(now-lastFrame)/1000));
   lastFrame=now;
-  const age=Math.min(.7,(now-receivedAt)/1000);
+  const age=Math.min(2.4,(now-receivedAt)/1000);
   const speed=7+Math.min(8,source.progress/1800);
   paddlePower+=(Number(paddle)-paddlePower)*(1-Math.exp(-6.3*dt));
   lean+=(steer*.24-lean)*(1-Math.exp(-12.6*dt));
@@ -85,7 +85,9 @@ async function refresh(){
     acceptRace(await api<Race>('/api/competition/state'));
     if(state?.gameOver){showResult(`You travelled ${Math.floor(state.player.progress)} m and earned ${state.player.paid} tokens. A new race opens at 00:05 UTC+3.`);return;}
   }catch(error){status.textContent=(error as Error).message;}
-  frame=window.setTimeout(refresh,420);
+  const population = state?.alive ?? 0;
+  const interval = population > 5000 ? 1800 : population > 1000 ? 950 : 420;
+  frame=window.setTimeout(refresh,interval+Math.random()*160);
 }
 async function sendControl(force=false){
   if(!inRace||controlBusy)return;

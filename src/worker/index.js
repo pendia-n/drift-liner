@@ -5,7 +5,7 @@ const HUB = "https://balagan.live";
 const SESSION_COOKIE = "__Host-balagan";
 const PENDING_COOKIE = "__Host-drift-handoff";
 const COOKIE = "; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=";
-const MAX_PLAYERS = 150;
+const MAX_PLAYERS = 15000;
 const resetKey = (now = Date.now()) => new Date(now + 3 * 3600000 - 5 * 60000).toISOString().slice(0, 10);
 const restWindow = (now = Date.now()) => {
   const local = new Date(now + 3 * 3600000);
@@ -77,19 +77,66 @@ function playerSnapshot(player) {
 }
 
 export class DriftRaceRoom extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.sql = ctx.storage.sql;
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS race_boats (
+      id TEXT PRIMARY KEY, progress REAL NOT NULL, x REAL NOT NULL,
+      seen INTEGER NOT NULL, alive INTEGER NOT NULL, data TEXT NOT NULL
+    )`);
+    this.sql.exec("CREATE INDEX IF NOT EXISTS boats_position ON race_boats(alive, progress, x)");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS boats_presence ON race_boats(alive, seen)");
+    ctx.blockConcurrencyWhile(async () => {
+      const legacy = await ctx.storage.get("race");
+      if (!legacy) return;
+      ctx.storage.transactionSync(() => {
+        for (const player of Object.values(legacy.players)) this.saveBoat(player, legacy.lastTick, true);
+      });
+      await ctx.storage.delete("race");
+    });
+  }
+
+  saveBoat(player, tick, migrate = false) {
+    player.tick = tick;
+    const verb = migrate ? "INSERT OR IGNORE" : "INSERT OR REPLACE";
+    this.sql.exec(verb + " INTO race_boats VALUES (?, ?, ?, ?, ?, ?)",
+      player.id, player.progress, player.x, player.lastSeen, Number(player.alive), JSON.stringify(player));
+  }
+
+  nearbyBoats(player, now, distance, lateral, limit) {
+    return this.sql.exec(`SELECT data FROM race_boats
+      WHERE alive = 1 AND progress BETWEEN ? AND ? AND x BETWEEN ? AND ?
+      AND seen >= ? AND id <> ? LIMIT ?`,
+      player.progress-distance, player.progress+distance, player.x-lateral, player.x+lateral,
+      now-20000, player.id, limit).toArray().map(row => JSON.parse(row.data));
+  }
+
+  raceCounts(now, fresh = false) {
+    if (fresh || !this.counts || now-this.counts.at >= 1000) {
+      this.counts = {
+        at: now,
+        count: this.sql.exec("SELECT COUNT(*) AS n FROM race_boats").one().n,
+        alive: this.sql.exec("SELECT COUNT(*) AS n FROM race_boats WHERE alive = 1 AND seen >= ?",now-20000).one().n,
+      };
+    }
+    return this.counts;
+  }
+
   async fetch(request) {
     const url = new URL(request.url);
     const userId = request.headers.get("X-Game-User");
     const username = request.headers.get("X-Game-Name") || "Paddler";
     if (!userId) return json({ error: "Sign in to Balagan." }, 401);
     return this.ctx.blockConcurrencyWhile(async () => {
-      const now = Date.now(), day = resetKey(now), storage = this.ctx.storage, closed = restWindow(now);
-      let state = await storage.get("race");
-      if (!state || state.day !== day) state = { day, lastTick: now, players: {} };
-      const dt = clamp((now - state.lastTick) / 1000, 0, 1.2);
-      state.lastTick = now;
-      if (closed) Object.values(state.players).forEach(player => { player.alive = false; player.paddle = false; });
-      else this.advance(state, dt, now);
+      const now = Date.now(), day = resetKey(now), closed = restWindow(now);
+      const row = this.sql.exec("SELECT data FROM race_boats WHERE id = ?",userId).toArray()[0];
+      const current = row ? JSON.parse(row.data) : null;
+      const state = { day, lastTick: now, players: Object.create(null) };
+      if (current) {
+        state.players[userId] = current;
+        if (closed) { current.alive = false; current.paddle = false; }
+        else this.advance(state, clamp((now-current.tick)/1000,0,1.2), now);
+      }
       const path = url.pathname;
       let response;
       if (path === "/join") {
@@ -102,8 +149,8 @@ export class DriftRaceRoom extends DurableObject {
             await this.payMilestones(existing);
             response = json(this.snapshot(state, existing));
           }
-        } else if (Object.values(state.players).filter(player=>player.alive).length >= MAX_PLAYERS) {
-          response = json({ error: "The race currently has 150 living paddlers. A place opens when a paddler is eliminated." }, 409);
+        } else if (this.raceCounts(now,true).alive >= MAX_PLAYERS) {
+          response = json({ error: "The race currently has 15,000 living paddlers. A place opens when a paddler is eliminated." }, 409);
         } else {
           const runId = crypto.randomUUID();
           const charged = await wallet(this.env, "/entry", { game: GAME, userId, runId });
@@ -117,6 +164,8 @@ export class DriftRaceRoom extends DurableObject {
               lastSeen: now, lastInput: now, paid: 0, healing: { bottle: 0, cheesecake: 0, yogurt: 0 },
               picked: [], lastHazard: -1, wallAt: 0, stunUntil: 0,
             };
+            this.saveBoat(player,now);
+            this.counts=null;
             await this.payMilestones(player);
             response = json({ ...this.snapshot(state, player), balance: funds.balance });
           }
@@ -143,7 +192,7 @@ export class DriftRaceRoom extends DurableObject {
           }
         } else response = json({ error: "Not found." }, 404);
       }
-      await storage.put("race", state);
+      if (state.players[userId]) this.saveBoat(state.players[userId],now);
       return response;
     });
   }
@@ -192,16 +241,19 @@ export class DriftRaceRoom extends DurableObject {
       }
       if (player.hull <= 0) { player.hull = 0; player.alive = false; player.paddle = false; }
     }
-    for (let i = 0; i < players.length; i++) {
-      const a = players[i];
-      if (!a.alive) continue;
-      for (let j = i + 1; j < players.length; j++) {
-        const b = players[j];
-        if (!b.alive || Math.abs(a.progress - b.progress) > 2.2 || Math.abs(a.x - b.x) > 1.7) continue;
-        const direction = Math.sign(a.x - b.x) || (a.id < b.id ? -1 : 1);
-        a.x = clamp(a.x + direction * .22, -9.5, 9.5);
-        b.x = clamp(b.x - direction * .22, -9.5, 9.5);
+    for (const player of players) {
+      if (!player.alive) continue;
+      const nearby = this.nearbyBoats(player,now,8,2.4,16);
+      let push = 0;
+      for (const boat of nearby) {
+        const age = clamp((now-boat.tick)/1000,0,1.2);
+        const speed = 7+Math.min(8,boat.progress/1800)+(boat.paddle?2.4:0);
+        const progress = boat.progress + speed*age;
+        const x = clamp(boat.x + boat.steer*3.2*age,-9.5,9.5);
+        if (Math.abs(player.progress-progress)>2.2 || Math.abs(player.x-x)>1.7) continue;
+        push += Math.sign(player.x-x) || (player.id<boat.id?-1:1);
       }
+      player.x = clamp(player.x+clamp(push,-1,1)*2.2*dt,-9.5,9.5);
     }
   }
 
@@ -219,7 +271,13 @@ export class DriftRaceRoom extends DurableObject {
   }
 
   snapshot(state, player) {
-    const others = Object.values(state.players).filter(item => item.alive && item.id !== player.id && Math.abs(item.progress - player.progress) < 105);
+    const now = state.lastTick;
+    const others = [
+      ...this.nearbyBoats(player,now,24,20,12),
+      ...this.nearbyBoats(player,now,105,20,12),
+    ];
+    const unique = [...new Map(others.map(boat => [boat.id,boat])).values()];
+    const counts = this.raceCounts(now);
     const rocks = [];
     for (let i = Math.max(0, Math.floor(player.progress / 68) - 1); i < Math.floor(player.progress / 68) + 3; i++) {
       rocks.push({ id: i, progress: 22 + i * 68, x: (seedValue(i * 13 + 19) * 2 - 1) * 7.3 });
@@ -227,8 +285,8 @@ export class DriftRaceRoom extends DurableObject {
     const items = [];
     for (let i = Math.max(0, Math.floor(player.progress / 75) - 1); i < Math.floor(player.progress / 75) + 3; i++) items.push(pickup(i));
     return {
-      at: state.lastTick, day: state.day, cap: MAX_PLAYERS, count: Object.keys(state.players).length, alive: Object.values(state.players).filter(item => item.alive).length,
-      reset: "00:05 UTC+3", player: playerSnapshot(player), others: others.slice(0, 149).map(playerSnapshot),
+      at: state.lastTick, day: state.day, cap: MAX_PLAYERS, count: counts.count, alive: counts.alive,
+      reset: "00:05 UTC+3", player: playerSnapshot(player), others: unique.map(playerSnapshot),
       rocks, items, gameOver: !player.alive,
     };
   }
