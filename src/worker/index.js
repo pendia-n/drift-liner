@@ -102,8 +102,8 @@ export class DriftRaceRoom extends DurableObject {
             await this.payMilestones(existing);
             response = json(this.snapshot(state, existing));
           }
-        } else if (Object.keys(state.players).length >= MAX_PLAYERS) {
-          response = json({ error: "Today's race has reached its 150 paddler limit." }, 409);
+        } else if (Object.values(state.players).filter(player=>player.alive).length >= MAX_PLAYERS) {
+          response = json({ error: "The race currently has 150 living paddlers. A place opens when a paddler is eliminated." }, 409);
         } else {
           const runId = crypto.randomUUID();
           const charged = await wallet(this.env, "/entry", { game: GAME, userId, runId });
@@ -137,7 +137,7 @@ export class DriftRaceRoom extends DurableObject {
           } else {
             player.steer = input.steer;
             player.paddle = input.paddle;
-            player.lastInput = now;
+            if(input.steer!==0||input.paddle)player.lastInput = now;
             player.lastSeen = now;
             response = json(this.snapshot(state, player));
           }
@@ -152,9 +152,14 @@ export class DriftRaceRoom extends DurableObject {
     if (!dt) return;
     const players = Object.values(state.players);
     for (const player of players) {
-      if (!player.alive || now - player.lastSeen > 8000 || now < player.stunUntil) continue;
+      if (!player.alive) continue;
+      if(now-player.lastSeen>8000){player.hull=0;player.alive=false;continue;}
+      player.activeMs=(player.activeMs??0)+dt*1000;
+      if(now < player.stunUntil)continue;
       const idle = now - player.lastInput;
-      const drift = idle > 10000 ? Math.sign(player.x || (seedValue(player.id.length) > .5 ? 1 : -1)) : 0;
+      player.trailing=idle>10000?(player.trailing??0)+dt*4:Math.max(0,(player.trailing??0)-dt*2);
+      if(player.trailing>12){player.hull=0;player.alive=false;continue;}
+      const drift=0;
       const steering = drift || player.steer;
       player.x = clamp(player.x + steering * 3.2 * dt, -9.5, 9.5);
       const speed = 7 + Math.min(8, player.progress / 1800) + (player.paddle ? 2.4 : 0);
@@ -201,7 +206,7 @@ export class DriftRaceRoom extends DurableObject {
   }
 
   async payMilestones(player) {
-    const elapsed = Math.max(0, Date.now() - player.joinedAt);
+    const elapsed = Math.max(0, player.activeMs??0);
     const reached = Math.min(230, Math.floor(elapsed / 300000));
     while (player.paid < reached) {
       const milestone = player.paid + 1;
