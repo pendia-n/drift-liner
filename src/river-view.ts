@@ -257,6 +257,7 @@ export function createRiverView(canvas: HTMLCanvasElement) {
     geo.attributes.uv.needsUpdate=true;
     if(geo!==bed.geo)geo.computeVertexNormals();
    }
+   const phase=offset%210;
    const firstTreeRow=Math.floor((avatar.y-offset)/91)-13;
    for(let i=0;i<56;i++){
     const side=i%2?1:-1,slot=i%4,row=firstTreeRow+Math.floor(i/4),key=row*137+slot;
