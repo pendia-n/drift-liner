@@ -4,7 +4,8 @@ type Player = { id:string; username:string; x:number; progress:number; hull:numb
 type Race = { at:number; day:string; cap:number; count:number; alive:number; reset:string; player:Player; others:Player[]; rocks:{id:number;progress:number;x:number}[]; items:{id:number;progress:number;x:number;type:string}[]; gameOver:boolean };
 const el=<T extends HTMLElement>(id:string)=>document.getElementById(id) as T;
 const canvas=el<HTMLCanvasElement>('race-canvas');
-const fallbackCanvas=el<HTMLCanvasElement>('race-fallback'),fallbackCtx=fallbackCanvas.getContext('2d')!;
+const fallbackCanvas=el<HTMLCanvasElement>('race-fallback');fallbackCanvas.width=1000;fallbackCanvas.height=700;
+const fallbackCtx=fallbackCanvas.getContext('2d')!;
 const intro=el('intro'), view=el('race-view'), join=el<HTMLButtonElement>('join'), signIn=el<HTMLAnchorElement>('sign-in');
 const status=el('status'), result=el('result');
 let receivedAt=performance.now(), visualX:number|null=null, visualProgress=0, lastFrame=0, paddlePower=0, brakePower=0, lean=0, hudAt=0, controlBusy=false, lastBump=0, impactAt=0, impactSide=0;
