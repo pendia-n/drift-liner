@@ -2,7 +2,7 @@ import { riverElevation, riverReach } from './river-reaches';
 import * as T from 'three';
 type Position = { x: number; y: number };
 type RiverView = {
- width: number; height: number; left: number; right: number; offset: number; waterPhase: number; lean: number; paddle: number;
+ width: number; height: number; left: number; right: number; offset: number; waterPhase: number; lean: number; impact: number; impactSide: number; paddle: number;
  player: Position; bend: (y: number) => number; firstPerson: boolean;
  rocks: (Position & { r: number; tilt: number })[];
  canoes: (Position & { hue: number })[];
@@ -378,7 +378,10 @@ export function createRiverView(canvas: HTMLCanvasElement) {
    });
    eye.set(playerX,firstPerson?1.35:4.7,firstPerson?.24:7.25);
    if(!initialized){camera.position.copy(eye);initialized=true;}else camera.position.lerp(eye,.27);
-   target.set(playerX+(bend(avatar.y-138)-bend(avatar.y))*unit*.28,Y(avatar.y-138)+(firstPerson?.70:.07),firstPerson?-13:-11);
+   target.set(playerX+(bend(avatar.y-138)-bend(avatar.y))*unit*.28+input.impactSide*input.impact*.18,Y(avatar.y-138)+(firstPerson?.70:.07),firstPerson?-13:-11);
+   const shake=input.impact;
+   camera.position.x+=Math.sin(performance.now()*.085)*shake*.13;
+   camera.position.y+=Math.cos(performance.now()*.071)*shake*.055;
    camera.lookAt(target);renderer.render(scene,camera);
   },
  };

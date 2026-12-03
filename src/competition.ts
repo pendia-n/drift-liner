@@ -1,12 +1,12 @@
 import { createRiverView } from './river-view';
 
-type Player = { id:string; username:string; x:number; progress:number; hull:number; alive:boolean; paddle:boolean; brake:boolean; steer:number; paid:number; healing:{bottle:number;cheesecake:number;yogurt:number} };
+type Player = { id:string; username:string; x:number; progress:number; hull:number; alive:boolean; paddle:boolean; brake:boolean; steer:number; paid:number; bump?:{serial:number;kind:string;side:number}; healing:{bottle:number;cheesecake:number;yogurt:number} };
 type Race = { at:number; day:string; cap:number; count:number; alive:number; reset:string; player:Player; others:Player[]; rocks:{id:number;progress:number;x:number}[]; items:{id:number;progress:number;x:number;type:string}[]; gameOver:boolean };
 const el=<T extends HTMLElement>(id:string)=>document.getElementById(id) as T;
 const canvas=el<HTMLCanvasElement>('race-canvas');
 const intro=el('intro'), view=el('race-view'), join=el<HTMLButtonElement>('join'), signIn=el<HTMLAnchorElement>('sign-in');
 const status=el('status'), result=el('result');
-let receivedAt=performance.now(), visualX:number|null=null, visualProgress=0, lastFrame=0, paddlePower=0, brakePower=0, lean=0, hudAt=0, controlBusy=false;
+let receivedAt=performance.now(), visualX:number|null=null, visualProgress=0, lastFrame=0, paddlePower=0, brakePower=0, lean=0, hudAt=0, controlBusy=false, lastBump=0, impactAt=0, impactSide=0;
 let state:Race|null=null, inRace=false, steer=0, paddle=false, brake=false, firstPerson=false, busy=false, frame=0, lastControl='';
 let renderView:ReturnType<typeof createRiverView>|null=null;
 
@@ -29,12 +29,14 @@ function paint(){
   const now=performance.now(), source=state.player;
   const dt=Math.min(.05,Math.max(0,(now-lastFrame)/1000));
   lastFrame=now;
+  if(source.bump&&source.bump.serial>lastBump){lastBump=source.bump.serial;impactAt=now;impactSide=source.bump.side;visualX=source.x;visualProgress=source.progress;}
+  const impact=Math.max(0,1-(now-impactAt)/520);
   const age=Math.min(2.4,(now-receivedAt)/1000);
   const speed=speedAt(source.progress,source.x,source.paddle,source.brake);
   paddlePower+=(Number(paddle)-paddlePower)*(1-Math.exp(-6.3*dt));
   brakePower+=(Number(brake)-brakePower)*(1-Math.exp(-8*dt));
   lean+=(steer*.24-lean)*(1-Math.exp(-12.6*dt));
-  const targetProgress=source.progress+(speed+(source.paddle?2.4:0))*age;
+  const targetProgress=source.progress+speed*age;
   if(visualX===null||Math.abs(visualProgress-targetProgress)>20){
     visualX=source.x;
     visualProgress=targetProgress;
@@ -70,7 +72,7 @@ function paint(){
   });
   const rocks=visibleRocks.map(item=>({x:center+item.x*30,y:500-(item.progress-p.progress)*11,r:24+(item.id%3)*5,tilt:item.id*.71}));
   const treasures=pickups.map(item=>({x:center+item.x*30,y:500-(item.progress-p.progress)*11,rarity:colorFor(item.type)}));
-  renderView.render({width,height,left:0,right:width,offset,waterPhase:offset,lean,paddle:paddlePower,
+  renderView.render({width,height,left:0,right:width,offset,waterPhase:offset,lean:lean+impactSide*.82*impact,impact,impactSide,paddle:paddlePower,
     player:{x:center+p.x*30,y:500},bend:(y:number)=>Math.sin((y-p.progress*11)*.006)*18+Math.sin((y-p.progress*11)*.013)*7,
     firstPerson,rocks,canoes,treasures,wake});
   if(now-hudAt<160)return;hudAt=now;

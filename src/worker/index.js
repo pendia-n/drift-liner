@@ -72,6 +72,7 @@ function playerSnapshot(player) {
   return {
     id: player.id, username: player.username, x: player.x, progress: player.progress, hull: player.hull,
     alive: player.alive, paddle: player.paddle, brake: Boolean(player.brake), steer: player.steer, paid: player.paid,
+    bump: player.bump ?? { serial: 0, kind: "", side: 0 },
     healing: { bottle: player.healing.bottle, cheesecake: player.healing.cheesecake, yogurt: player.healing.yogurt },
   };
 }
@@ -162,7 +163,7 @@ export class DriftRaceRoom extends DurableObject {
               id: userId, username: username.slice(0, 32), runId, x: (seedValue(userId.length + now) - .5) * 4,
               progress: 0, hull: 100, alive: true, paddle: false, brake: false, steer: 0, joinedAt: now,
               lastSeen: now, lastInput: now, paid: 0, healing: { bottle: 0, cheesecake: 0, yogurt: 0 },
-              picked: [], lastHazard: -1, wallAt: 0, stunUntil: 0,
+              picked: [], lastHazard: -1, wallAt: 0, stunUntil: 0, bump: { serial: 0, kind: "", side: 0 },
             };
             this.saveBoat(player,now);
             this.counts=null;
@@ -226,7 +227,12 @@ export class DriftRaceRoom extends DurableObject {
         if (oldProgress<=obstacleAt+1.1&&player.progress>=obstacleAt-1.1&&Math.abs(impactX-obstacleX)<1.55) {
           player.hull = Math.max(0, player.hull - 15);
           player.lastHazard = rockIndex;
-          player.stunUntil = now + 850;
+          let side = Math.sign(impactX-obstacleX) || Math.sign(player.steer) || (player.id.charCodeAt(0)%2 ? 1 : -1);
+          if (obstacleX + side*2.35 < -9.5 || obstacleX + side*2.35 > 9.5) side *= -1;
+          player.x = clamp(obstacleX + side*2.35,-9.5,9.5);
+          player.progress = Math.min(player.progress,obstacleAt-1.8);
+          player.stunUntil = now + 430;
+          player.bump = { serial: (player.bump?.serial ?? 0)+1, kind: "rock", side };
           break;
         }
       }
@@ -252,8 +258,8 @@ export class DriftRaceRoom extends DurableObject {
     }
     for (const player of players) {
       if (!player.alive) continue;
+      if(now<player.stunUntil)continue;
       const nearby = this.nearbyBoats(player,now,8,2.4,16);
-      let push = 0;
       for (const boat of nearby) {
         const age = clamp((now-boat.tick)/1000,0,1.2);
         const current=.55*Math.sin(boat.progress/85)+.35*Math.cos(boat.progress/173+boat.x*.55);
@@ -262,11 +268,31 @@ export class DriftRaceRoom extends DurableObject {
         const progress = boat.progress + speed*age;
         const x = clamp(boat.x + (boat.steer*3.2+sideCurrent)*age,-9.5,9.5);
         if (Math.abs(player.progress-progress)>2.2 || Math.abs(player.x-x)>1.7) continue;
-        const side=Math.sign(player.x-x)||(player.id<boat.id?-1:1);
-        player.x=clamp(x+side*1.72,-9.5,9.5);
-        push += side;
+        const side=Math.sign(player.x-x)||(player.id<boat.id?-1:1), separation=1.22;
+        const otherRow=this.sql.exec("SELECT data FROM race_boats WHERE id = ? AND alive = 1",boat.id).toArray()[0];
+        if(!otherRow)continue;
+        const other=JSON.parse(otherRow.data);
+        const otherAge=clamp((now-other.tick)/1000,0,1.2);
+        const otherCurrent=.55*Math.sin(other.progress/85)+.35*Math.cos(other.progress/173+other.x*.55);
+        const otherSideCurrent=.34*Math.sin(other.progress/119+other.x*.42);
+        const otherSpeed=clamp(7+Math.min(8,other.progress/1800)+otherCurrent+(other.paddle?2.4:0)-(other.brake?3.5:0),2.7,18);
+        const otherProgress=other.progress+otherSpeed*otherAge;
+        const otherX=clamp(other.x+(other.steer*3.2+otherSideCurrent)*otherAge,-9.5,9.5);
+        player.x=clamp(x+side*separation,-9.5,9.5);
+        other.x=clamp(otherX-side*separation,-9.5,9.5);
+        player.progress=progress;
+        other.progress=otherProgress;
+        if(Math.abs(player.x-other.x)<1.7){
+          const forward=player.progress===other.progress?(player.id<other.id?1:-1):Math.sign(player.progress-other.progress);
+          player.progress+=forward*1.2;
+          other.progress-=forward*1.2;
+        }
+        player.stunUntil=now+180;
+        other.stunUntil=now+180;
+        player.bump={serial:(player.bump?.serial??0)+1,kind:"boat",side};
+        other.bump={serial:(other.bump?.serial??0)+1,kind:"boat",side:-side};
+        this.saveBoat(other,now);
       }
-      if(push)player.x=clamp(player.x+clamp(push,-1,1)*Math.max(1.2,3.8*dt),-9.5,9.5);
     }
   }
 
