@@ -1,11 +1,12 @@
 import { createRiverView } from './river-view';
 
 type Player = { id:string; username:string; x:number; progress:number; hull:number; alive:boolean; paddle:boolean; steer:number; paid:number; healing:{bottle:number;cheesecake:number;yogurt:number} };
-type Race = { day:string; cap:number; count:number; alive:number; reset:string; player:Player; others:Player[]; rocks:{id:number;progress:number;x:number}[]; items:{id:number;progress:number;x:number;type:string}[]; gameOver:boolean };
+type Race = { at:number; day:string; cap:number; count:number; alive:number; reset:string; player:Player; others:Player[]; rocks:{id:number;progress:number;x:number}[]; items:{id:number;progress:number;x:number;type:string}[]; gameOver:boolean };
 const el=<T extends HTMLElement>(id:string)=>document.getElementById(id) as T;
 const canvas=el<HTMLCanvasElement>('race-canvas');
 const intro=el('intro'), view=el('race-view'), join=el<HTMLButtonElement>('join'), signIn=el<HTMLAnchorElement>('sign-in');
 const status=el('status'), result=el('result');
+let receivedAt=performance.now(), visualX:number|null=null, hudAt=0, controlBusy=false;
 let state:Race|null=null, inRace=false, steer=0, paddle=false, firstPerson=false, busy=false, frame=0, lastControl='';
 let renderView:ReturnType<typeof createRiverView>|null=null;
 
@@ -15,12 +16,16 @@ async function api<T>(url:string, init?:RequestInit):Promise<T>{
   if(!response.ok)throw new Error(data.error||'The race server did not respond.');
   return data as T;
 }
+function acceptRace(next:Race){if(!state||next.day!==state.day||next.at>=(state.at??0)){state=next;receivedAt=performance.now();}}
 function showRace(){ intro.hidden=true;view.hidden=false;result.hidden=true;inRace=true; }
 function showResult(message:string){ inRace=false;view.hidden=true;result.hidden=false;el('result-copy').textContent=message; }
 function colorFor(type:string){return type==='bottle'?'common':type==='cheesecake'?'rare':'uncommon';}
 function paint(){
   if(!state||!renderView)return;
-  const p=state.player, width=1000, height=700, center=width/2, now=performance.now();
+  const now=performance.now(), age=Math.min(.55,(now-receivedAt)/1000), source=state.player;
+  const predictedX=Math.max(-9.5,Math.min(9.5,source.x+steer*3.2*age));
+  visualX=visualX===null?predictedX:visualX+(predictedX-visualX)*.28;
+  const p={...source,x:visualX,progress:source.progress+(7+Math.min(8,source.progress/1800)+(paddle?2.4:0))*age,steer,paddle}, width=1000, height=700, center=width/2;
   const visibleRocks=state.rocks.filter(item=>item.progress>=p.progress-15&&item.progress<=p.progress+95).slice(0,12);
   const pickups=state.items.filter(item=>item.progress>=p.progress-10&&item.progress<=p.progress+110).slice(0,16);
   const canoes=state.others.filter(other=>other.alive&&Math.abs(other.progress-p.progress)<120).slice(0,6).map((other,i)=>({
@@ -28,9 +33,10 @@ function paint(){
   }));
   const rocks=visibleRocks.map(item=>({x:center+item.x*30,y:500-(item.progress-p.progress)*11,r:24+(item.id%3)*5,tilt:item.id*.71}));
   const treasures=pickups.map(item=>({x:center+item.x*30,y:500-(item.progress-p.progress)*11,rarity:colorFor(item.type)}));
-  renderView.render({width,height,left:0,right:width,offset:p.progress,waterPhase:now/16,lean:p.steer*.09,paddle:p.paddle?1:0,
-    player:{x:center+p.x*30,y:500},bend:(y:number)=>Math.sin((y+p.progress)*.006)*18+Math.sin((y+p.progress)*.013)*7,
+  renderView.render({width,height,left:0,right:width,offset:p.progress*11,waterPhase:now/16,lean:p.steer*.09,paddle:p.paddle?1:0,
+    player:{x:center+p.x*30,y:500},bend:(y:number)=>Math.sin((y-p.progress*11)*.006)*18+Math.sin((y-p.progress*11)*.013)*7,
     firstPerson,rocks,canoes,treasures,wake:[]});
+  if(now-hudAt<160)return;hudAt=now;
   el('hull-value').textContent=String(Math.round(p.hull));
   el<HTMLMeterElement>('hull-meter').value=p.hull;
   el('distance').textContent=`${Math.floor(p.progress)} m`;
@@ -43,18 +49,19 @@ function paint(){
 async function refresh(){
   if(!inRace)return;
   try{
-    state=await api<Race>('/api/competition/state');paint();
-    if(state.gameOver){showResult(`You travelled ${Math.floor(state.player.progress)} m and earned ${state.player.paid} tokens. A new race opens at 00:05 UTC+3.`);return;}
+    acceptRace(await api<Race>('/api/competition/state'));
+    if(state?.gameOver){showResult(`You travelled ${Math.floor(state.player.progress)} m and earned ${state.player.paid} tokens. A new race opens at 00:05 UTC+3.`);return;}
   }catch(error){status.textContent=(error as Error).message;}
   frame=window.setTimeout(refresh,420);
 }
 async function sendControl(force=false){
-  if(!inRace)return;
+  if(!inRace||controlBusy)return;
   const controls=JSON.stringify({steer,paddle});
   if(!force&&controls===lastControl)return;
-  lastControl=controls;
-  try{state=await api<Race>('/api/competition/control',{method:'POST',body:controls});paint();}
-  catch(error){status.textContent=(error as Error).message;}
+  lastControl=controls;controlBusy=true;
+  try{acceptRace(await api<Race>('/api/competition/control',{method:'POST',body:controls}));}
+  catch(error){lastControl='';status.textContent=(error as Error).message;}
+  finally{controlBusy=false;if(JSON.stringify({steer,paddle})!==controls)void sendControl();}
 }
 function applyKeys(){
   const key=(event:KeyboardEvent,down:boolean)=>{
@@ -83,7 +90,7 @@ join.addEventListener('click',async()=>{
   if(busy)return;busy=true;join.disabled=true;join.textContent='Joining river…';
   try{
     state=await api<Race>('/api/competition/join',{method:'POST',body:'{}'});
-    showRace();status.textContent='Your race is live. Keep steering; idle boats drift toward the river edge.';
+    receivedAt=performance.now();visualX=null;showRace();status.textContent='Your race is live. Keep steering; idle boats drift toward the river edge.';
     paint();void sendControl(true);frame=window.setTimeout(refresh,250);
   }catch(error){status.textContent=(error as Error).message;join.textContent='Enter race · 10 tokens';}
   finally{busy=false;join.disabled=false;}
@@ -103,5 +110,6 @@ function resetClock(){
   const h=String(Math.floor(seconds/3600)).padStart(2,'0'),m=String(Math.floor(seconds%3600/60)).padStart(2,'0'),s=String(seconds%60).padStart(2,'0');
   el('reset-countdown').textContent=`Race closes in ${h}:${m}:${s} · next entry 00:05 UTC+3`;
 }
-try{renderView=createRiverView(canvas);canvas.classList.add('visible');applyKeys();void profile();setInterval(resetClock,1000);resetClock();}
+function animate(){requestAnimationFrame(animate);if(inRace)paint();}
+try{renderView=createRiverView(canvas);requestAnimationFrame(animate);canvas.classList.add('visible');applyKeys();void profile();setInterval(resetClock,1000);setInterval(()=>{if(steer||paddle)void sendControl(true);},2000);resetClock();}
 catch{status.textContent='This device cannot start the 3D river race. Try a browser with WebGL enabled.';join.disabled=true;}

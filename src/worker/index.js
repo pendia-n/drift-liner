@@ -153,11 +153,11 @@ export class DriftRaceRoom extends DurableObject {
     const players = Object.values(state.players);
     for (const player of players) {
       if (!player.alive) continue;
-      if(now-player.lastSeen>8000){player.hull=0;player.alive=false;continue;}
+      if(now-player.lastSeen>20000){player.hull=0;player.alive=false;continue;}
       player.activeMs=(player.activeMs??0)+dt*1000;
       if(now < player.stunUntil)continue;
       const idle = now - player.lastInput;
-      player.trailing=idle>10000?(player.trailing??0)+dt*4:Math.max(0,(player.trailing??0)-dt*2);
+      player.trailing=idle>30000?(player.trailing??0)+dt*4:Math.max(0,(player.trailing??0)-dt*2);
       if(player.trailing>12){player.hull=0;player.alive=false;continue;}
       const drift=0;
       const steering = drift || player.steer;
@@ -169,14 +169,14 @@ export class DriftRaceRoom extends DurableObject {
         const obstacleX = (seedValue(rockIndex * 13 + 19) * 2 - 1) * 7.3;
         const obstacleAt = 22 + rockIndex * 68;
         if (Math.abs(player.progress - obstacleAt) < speed * dt + 1.1 && Math.abs(player.x - obstacleX) < 1.55) {
-          player.hull = Math.max(0, player.hull - 25);
+          player.hull = Math.max(0, player.hull - 15);
           player.lastHazard = rockIndex;
           player.stunUntil = now + 850;
         }
       }
       if (Math.abs(player.x) > 8.9 && now > player.wallAt) {
-        player.hull = Math.max(0, player.hull - 20);
-        player.wallAt = now + 950;
+        player.hull = Math.max(0, player.hull - 10);
+        player.wallAt = now + 1500;
       }
       const pickupIndex = Math.floor((player.progress - 35) / 75);
       if (pickupIndex >= 0 && !player.picked.includes(pickupIndex)) {
@@ -227,7 +227,7 @@ export class DriftRaceRoom extends DurableObject {
     const items = [];
     for (let i = Math.max(0, Math.floor(player.progress / 75) - 1); i < Math.floor(player.progress / 75) + 3; i++) items.push(pickup(i));
     return {
-      day: state.day, cap: MAX_PLAYERS, count: Object.keys(state.players).length, alive: Object.values(state.players).filter(item => item.alive).length,
+      at: state.lastTick, day: state.day, cap: MAX_PLAYERS, count: Object.keys(state.players).length, alive: Object.values(state.players).filter(item => item.alive).length,
       reset: "00:05 UTC+3", player: playerSnapshot(player), others: others.slice(0, 149).map(playerSnapshot),
       rocks, items, gameOver: !player.alive,
     };
