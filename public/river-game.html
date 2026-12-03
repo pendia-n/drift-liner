@@ -1,0 +1,67 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="/drift.svg" type="image/svg+xml"><title>Drift Liner</title><link rel="stylesheet" href="/river.css?v=9"><script src="https://balagan.live/locale.js" defer></script><script defer src="/game-ads.js" data-balagan-app="driftliner" data-balagan-target="#game-canvas" data-balagan-mode="passby" data-balagan-limit="1"></script></head><body>  <main class="river-page">
+    <div id="game-container">
+      <canvas id="river-3d" aria-hidden="true"></canvas><canvas id="game-canvas" aria-label="River canoe. Drag or use arrow keys to steer. Press Space to paddle."></canvas>
+    </div>
+
+    <!-- HUD -->
+    <div class="hud">
+      <header class="mast"><a href="/"><img src="/drift.svg" width="36" height="36" alt=""> Drift Liner</a><span><a href="/race.html">Shared race · 10 tokens</a>　<a href="https://balagan.live/#solo">Balagan ↗</a></span></header>
+      <div class="hud-top">
+        <div class="hud-box"><span class="hud-label">Current</span><span class="hud-value" id="hud-current">Flowing</span><span class="hud-label flow-rate" id="hud-flow-rate"></span></div>
+        <div class="hud-box">
+          <span class="hud-label">Distance</span>
+          <span id="hud-distance" class="hud-value">0m</span>
+        </div>
+        <div class="hud-box">
+          <span class="hud-label">Treasures</span>
+          <span id="hud-treasures" class="hud-value">0</span>
+        </div>
+        <div class="hud-box"><label class="hud-label" for="hull-meter">Hull</label><meter id="hull-meter" min="0" max="100" low="35" value="100"></meter></div><div class="hud-box" id="festival-banner" style="display:none">
+          <span class="hud-label">🏮 Festival</span>
+          <span id="festival-timer" class="hud-value">--:--</span>
+        </div>
+      </div>
+
+      <div class="hud-bottom">
+        <button id="btn-paddle" class="hud-btn paddle" title="Paddle (Space)" data-l10n="Paddle">Paddle</button>
+        <button id="btn-collection" class="hud-btn" data-l10n="Collection">Collection</button><button id="btn-view" class="hud-btn" hidden>First-person view</button>
+        <button id="btn-chat" class="hud-btn" title="Wave (C)" data-l10n="Wave">Wave</button>
+        <button id="btn-lantern" class="hud-btn" title="Release Lantern (L)" data-l10n="Lantern">Lantern</button>
+        <button id="btn-mute" class="hud-btn" title="Mute (M)" data-l10n="Sound">Sound</button>
+      </div>
+    </div>
+
+    <p class="steer-hint" id="steer-hint"><span>Drag to steer</span><span class="keyboard-hint"> · Space to paddle</span></p>
+
+    <!-- Chat / Wave feed -->
+    <div id="drift-feed" class="drift-feed"></div>
+
+    <!-- Collection panel -->
+    <div id="collection-panel" class="collection-panel hidden">
+      <div class="panel-header">
+        <h2 data-l10n="Collection">Collection</h2>
+        <button id="btn-close-collection" class="panel-close">×</button>
+      </div>
+      <div id="collection-grid" class="collection-grid"></div>
+    </div>
+
+    <!-- Sandcastle builder -->
+    <div id="sandcastle-panel" class="sandcastle-panel hidden">
+      <div class="panel-header">
+        <h2 data-l10n="Sandcastle">Sandcastle</h2>
+        <button id="btn-close-sandcastle" class="panel-close">×</button>
+      </div>
+      <div class="sandcastle-canvas" id="sandcastle-canvas">
+        <p class="sandcastle-hint">Build a shore diorama with your river finds.</p>
+      </div>
+    </div>
+
+    <!-- Loading -->
+    <div id="loading" class="loading">
+      <div class="loading-inner">
+        <span class="loading-icon">🛟</span>
+        <p>Filling the river…</p>
+      </div>
+    </div>
+  </main>
+<script type="module">import {DriftlineGame} from "/river.js?v=9"; const game=new DriftlineGame({canvas:document.querySelector("#game-canvas")}); game.start();</script></body></html>

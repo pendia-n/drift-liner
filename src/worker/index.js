@@ -308,6 +308,7 @@ export class DriftRaceRoom extends DurableObject {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === "/") return Response.redirect(new URL("/river-game.html", url), 302);
     const auth = await authRoute(request, env);
     if (auth) return auth;
     if (url.pathname === "/api/health") return json({ ok: true, game: GAME });
