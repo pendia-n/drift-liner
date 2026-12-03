@@ -1,13 +1,13 @@
 import { createRiverView } from './river-view';
 
-type Player = { id:string; username:string; x:number; progress:number; hull:number; alive:boolean; paddle:boolean; steer:number; paid:number; healing:{bottle:number;cheesecake:number;yogurt:number} };
+type Player = { id:string; username:string; x:number; progress:number; hull:number; alive:boolean; paddle:boolean; brake:boolean; steer:number; paid:number; healing:{bottle:number;cheesecake:number;yogurt:number} };
 type Race = { at:number; day:string; cap:number; count:number; alive:number; reset:string; player:Player; others:Player[]; rocks:{id:number;progress:number;x:number}[]; items:{id:number;progress:number;x:number;type:string}[]; gameOver:boolean };
 const el=<T extends HTMLElement>(id:string)=>document.getElementById(id) as T;
 const canvas=el<HTMLCanvasElement>('race-canvas');
 const intro=el('intro'), view=el('race-view'), join=el<HTMLButtonElement>('join'), signIn=el<HTMLAnchorElement>('sign-in');
 const status=el('status'), result=el('result');
-let receivedAt=performance.now(), visualX:number|null=null, visualProgress=0, lastFrame=0, paddlePower=0, lean=0, hudAt=0, controlBusy=false;
-let state:Race|null=null, inRace=false, steer=0, paddle=false, firstPerson=false, busy=false, frame=0, lastControl='';
+let receivedAt=performance.now(), visualX:number|null=null, visualProgress=0, lastFrame=0, paddlePower=0, brakePower=0, lean=0, hudAt=0, controlBusy=false;
+let state:Race|null=null, inRace=false, steer=0, paddle=false, brake=false, firstPerson=false, busy=false, frame=0, lastControl='';
 let renderView:ReturnType<typeof createRiverView>|null=null;
 
 async function api<T>(url:string, init?:RequestInit):Promise<T>{
@@ -20,6 +20,8 @@ function acceptRace(next:Race){if(!state||next.day!==state.day||next.at>=(state.
 function showRace(){ intro.hidden=true;view.hidden=false;result.hidden=true;inRace=true; }
 function showResult(message:string){ inRace=false;view.hidden=true;result.hidden=false;el('result-copy').textContent=message; }
 function colorFor(type:string){return type==='bottle'?'common':type==='cheesecake'?'rare':'uncommon';}
+const riverCurrent=(progress:number,x:number)=>.55*Math.sin(progress/85)+.35*Math.cos(progress/173+x*.55);
+const speedAt=(progress:number,x:number,paddling:boolean,braking:boolean)=>Math.max(2.7,Math.min(18,7+Math.min(8,progress/1800)+riverCurrent(progress,x)+(paddling?2.4:0)-(braking?3.5:0)));
 const wake:{x:number;y:number;offset:number;power:number}[]=[];
 const remotePositions=new Map<string,{x:number;progress:number}>();
 function paint(){
@@ -28,8 +30,9 @@ function paint(){
   const dt=Math.min(.05,Math.max(0,(now-lastFrame)/1000));
   lastFrame=now;
   const age=Math.min(2.4,(now-receivedAt)/1000);
-  const speed=7+Math.min(8,source.progress/1800);
+  const speed=speedAt(source.progress,source.x,source.paddle,source.brake);
   paddlePower+=(Number(paddle)-paddlePower)*(1-Math.exp(-6.3*dt));
+  brakePower+=(Number(brake)-brakePower)*(1-Math.exp(-8*dt));
   lean+=(steer*.24-lean)*(1-Math.exp(-12.6*dt));
   const targetProgress=source.progress+(speed+(source.paddle?2.4:0))*age;
   if(visualX===null||Math.abs(visualProgress-targetProgress)>20){
@@ -37,11 +40,12 @@ function paint(){
     visualProgress=targetProgress;
   }
   const targetX=source.x+source.steer*3.2*age;
-  const desiredX=visualX+steer*3.2*dt;
+  const desiredX=visualX+(steer*3.2+.34*Math.sin(visualProgress/119+visualX*.42))*dt;
   const correction=Math.max(-1.6,Math.min(1.6,(targetX-visualX)*2));
   visualX=Math.max(-9.5,Math.min(9.5,desiredX+correction*dt));
   const progressCorrection=Math.max(-speed*.85,Math.min(6,(targetProgress-visualProgress)*3));
-  visualProgress+=(speed+paddlePower*2.4+progressCorrection)*dt;
+  const smoothSpeed=Math.max(2.7,Math.min(18,7+Math.min(8,visualProgress/1800)+riverCurrent(visualProgress,visualX)+paddlePower*2.4-brakePower*3.5));
+  visualProgress+=(smoothSpeed+progressCorrection)*dt;
   const p={...source,x:visualX,progress:visualProgress}, width=1000, height=700, center=width/2;
   const offset=p.progress*11;
   const tail=wake.at(-1);
@@ -56,7 +60,7 @@ function paint(){
   for(const id of remotePositions.keys())if(!visibleBoats.some(boat=>boat.id===id))remotePositions.delete(id);
   const canoes=visibleBoats.map(other=>{
     const targetX=other.x+other.steer*3.2*age;
-    const targetProgress=other.progress+(7+Math.min(8,other.progress/1800)+(other.paddle?2.4:0))*age;
+    const targetProgress=other.progress+speedAt(other.progress,other.x,other.paddle,other.brake)*age;
     const position=remotePositions.get(other.id)??{x:targetX,progress:targetProgress};
     const blend=1-Math.exp(-12*dt);
     position.x+=(targetX-position.x)*blend;
@@ -91,24 +95,25 @@ async function refresh(){
 }
 async function sendControl(force=false){
   if(!inRace||controlBusy)return;
-  const controls=JSON.stringify({steer,paddle});
+  const controls=JSON.stringify({steer,paddle,brake});
   if(!force&&controls===lastControl)return;
   lastControl=controls;controlBusy=true;
   try{acceptRace(await api<Race>('/api/competition/control',{method:'POST',body:controls}));}
   catch(error){lastControl='';status.textContent=(error as Error).message;}
-  finally{controlBusy=false;if(JSON.stringify({steer,paddle})!==controls)void sendControl();}
+  finally{controlBusy=false;if(JSON.stringify({steer,paddle,brake})!==controls)void sendControl();}
 }
 function applyKeys(){
   const key=(event:KeyboardEvent,down:boolean)=>{
-    if(['ArrowLeft','ArrowRight',' ','a','A','d','D'].includes(event.key))event.preventDefault();
+    if(['ArrowLeft','ArrowRight','ArrowDown',' ','a','A','d','D','s','S'].includes(event.key))event.preventDefault();
     if(event.key==='ArrowLeft'||event.key==='a'||event.key==='A')steer=down?-1:(steer===-1?0:steer);
     if(event.key==='ArrowRight'||event.key==='d'||event.key==='D')steer=down?1:(steer===1?0:steer);
     if(event.key===' ')paddle=down;
+    if(event.key==='ArrowDown'||event.key==='s'||event.key==='S')brake=down;
     void sendControl();
   };
   window.addEventListener('keydown',event=>{if(!event.repeat)key(event,true);});
   window.addEventListener('keyup',event=>key(event,false));
-  window.addEventListener('blur',()=>{steer=0;paddle=false;void sendControl(true);});
+  window.addEventListener('blur',()=>{steer=0;paddle=false;brake=false;void sendControl(true);});
   document.querySelectorAll<HTMLButtonElement>('[data-steer]').forEach(button=>{
     const direction=Number(button.dataset.steer) as -1|1;
     const down=(event:Event)=>{event.preventDefault();steer=direction;void sendControl();};
@@ -119,6 +124,10 @@ function applyKeys(){
   const paddleDown=(event:Event)=>{event.preventDefault();paddle=true;void sendControl();};
   const paddleUp=(event:Event)=>{event.preventDefault();paddle=false;void sendControl();};
   paddleButton.addEventListener('pointerdown',paddleDown);paddleButton.addEventListener('pointerup',paddleUp);paddleButton.addEventListener('pointercancel',paddleUp);paddleButton.addEventListener('pointerleave',paddleUp);
+  const brakeButton=document.querySelector<HTMLButtonElement>('[data-brake]')!;
+  const brakeDown=(event:Event)=>{event.preventDefault();brake=true;void sendControl();};
+  const brakeUp=(event:Event)=>{event.preventDefault();brake=false;void sendControl();};
+  brakeButton.addEventListener('pointerdown',brakeDown);brakeButton.addEventListener('pointerup',brakeUp);brakeButton.addEventListener('pointercancel',brakeUp);brakeButton.addEventListener('pointerleave',brakeUp);
 }
 
 join.addEventListener('click',async()=>{
@@ -146,5 +155,5 @@ function resetClock(){
   el('reset-countdown').textContent=`Race closes in ${h}:${m}:${s} · next entry 00:05 UTC+3`;
 }
 function animate(){requestAnimationFrame(animate);if(inRace)paint();}
-try{renderView=createRiverView(canvas);requestAnimationFrame(animate);canvas.classList.add('visible');applyKeys();void profile();setInterval(resetClock,1000);setInterval(()=>{if(steer||paddle)void sendControl(true);},2000);resetClock();}
+try{renderView=createRiverView(canvas);requestAnimationFrame(animate);canvas.classList.add('visible');applyKeys();void profile();setInterval(resetClock,1000);setInterval(()=>{if(steer||paddle||brake)void sendControl(true);},2000);resetClock();}
 catch{status.textContent='This device cannot start the 3D river race. Try a browser with WebGL enabled.';join.disabled=true;}

@@ -30,7 +30,7 @@
       </div>
     </section>
     <section class="race-view" id="race-view" hidden aria-label="Driftliner shared river race">
-      <canvas id="race-canvas" aria-label="Three dimensional shared river race. Use A and D or arrow keys to steer, hold Space to paddle."></canvas>
+      <canvas id="race-canvas" aria-label="Three dimensional shared river race. Use A and D or arrow keys to steer, Space to paddle, and down arrow to brake."></canvas>
       <div class="hud top-left"><small>HULL</small><strong><span id="hull-value">100</span>%</strong><meter id="hull-meter" min="0" max="100" value="100"></meter></div>
       <div class="hud top-center"><small>DOWNSTREAM</small><strong id="distance">0 m</strong></div>
       <div class="hud top-right"><small>IN THE RACE</small><strong id="alive-count">0 / 15,000</strong></div>
@@ -39,9 +39,10 @@
       <div class="touch-controls" aria-label="Touch controls">
         <button data-steer="-1" aria-label="Steer left">←</button>
         <button data-paddle="true" aria-label="Paddle">Paddle</button>
+        <button data-brake="true" aria-label="Brake">Brake</button>
         <button data-steer="1" aria-label="Steer right">→</button>
       </div>
-      <p class="control-hint">A / D or ← / → to steer · Hold Space to paddle · Collect 5 bottles, 10 cheesecakes or 15 yogurts to heal</p>
+      <p class="control-hint">A / D or ← / → steer · Space paddle faster · ↓ / S or Brake slow down · River current changes with each stretch</p>
     </section>
     <section class="result" id="result" hidden>
       <p class="eyebrow">RACE REPORT</p><h2 id="result-title">Your run is over</h2>

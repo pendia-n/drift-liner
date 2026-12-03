@@ -71,7 +71,7 @@ function pickup(index) {
 function playerSnapshot(player) {
   return {
     id: player.id, username: player.username, x: player.x, progress: player.progress, hull: player.hull,
-    alive: player.alive, paddle: player.paddle, steer: player.steer, paid: player.paid,
+    alive: player.alive, paddle: player.paddle, brake: Boolean(player.brake), steer: player.steer, paid: player.paid,
     healing: { bottle: player.healing.bottle, cheesecake: player.healing.cheesecake, yogurt: player.healing.yogurt },
   };
 }
@@ -160,7 +160,7 @@ export class DriftRaceRoom extends DurableObject {
             const funds = await charged.json();
             const player = state.players[userId] = {
               id: userId, username: username.slice(0, 32), runId, x: (seedValue(userId.length + now) - .5) * 4,
-              progress: 0, hull: 100, alive: true, paddle: false, steer: 0, joinedAt: now,
+              progress: 0, hull: 100, alive: true, paddle: false, brake: false, steer: 0, joinedAt: now,
               lastSeen: now, lastInput: now, paid: 0, healing: { bottle: 0, cheesecake: 0, yogurt: 0 },
               picked: [], lastHazard: -1, wallAt: 0, stunUntil: 0,
             };
@@ -179,14 +179,15 @@ export class DriftRaceRoom extends DurableObject {
           response = json(this.snapshot(state, player));
         } else if (path === "/control") {
           const input = await request.json().catch(() => null);
-          if (!input || ![-1, 0, 1].includes(input.steer) || typeof input.paddle !== "boolean") {
+          if (!input || ![-1, 0, 1].includes(input.steer) || typeof input.paddle !== "boolean" || typeof input.brake !== "boolean") {
             response = json({ error: "Invalid race controls." }, 400);
           } else if (!player.alive) {
             response = json({ error: "Your race is over. Return after 00:05 UTC+3." }, 409);
           } else {
             player.steer = input.steer;
             player.paddle = input.paddle;
-            if(input.steer!==0||input.paddle)player.lastInput = now;
+            player.brake = input.brake;
+            if(input.steer!==0||input.paddle||input.brake)player.lastInput = now;
             player.lastSeen = now;
             response = json(this.snapshot(state, player));
           }
@@ -208,29 +209,37 @@ export class DriftRaceRoom extends DurableObject {
       const idle = now - player.lastInput;
       player.trailing=idle>30000?(player.trailing??0)+dt*4:Math.max(0,(player.trailing??0)-dt*2);
       if(player.trailing>12){player.hull=0;player.alive=false;continue;}
-      const drift=0;
-      const steering = drift || player.steer;
-      player.x = clamp(player.x + steering * 3.2 * dt, -9.5, 9.5);
-      const speed = 7 + Math.min(8, player.progress / 1800) + (player.paddle ? 2.4 : 0);
+      const oldProgress = player.progress, oldX = player.x;
+      const current = .55*Math.sin(oldProgress/85)+.35*Math.cos(oldProgress/173+oldX*.55);
+      const sideCurrent = .34*Math.sin(oldProgress/119+oldX*.42);
+      player.x = clamp(player.x + (player.steer*3.2+sideCurrent)*dt, -9.5, 9.5);
+      const speed = clamp(7 + Math.min(8, oldProgress / 1800) + current + (player.paddle ? 2.4 : 0) - (player.brake ? 3.5 : 0), 2.7, 18);
       player.progress += speed * dt;
-      const rockIndex = Math.floor((player.progress - 22) / 68);
-      if (rockIndex >= 0 && rockIndex !== player.lastHazard) {
+      const firstRock = Math.max(0, Math.floor((oldProgress-22)/68));
+      const lastRock = Math.floor((player.progress-22)/68);
+      for (let rockIndex=firstRock;rockIndex<=lastRock;rockIndex++) {
+        if (rockIndex < 0 || rockIndex === player.lastHazard) continue;
         const obstacleX = (seedValue(rockIndex * 13 + 19) * 2 - 1) * 7.3;
         const obstacleAt = 22 + rockIndex * 68;
-        if (Math.abs(player.progress - obstacleAt) < speed * dt + 1.1 && Math.abs(player.x - obstacleX) < 1.55) {
+        const ratio=clamp((obstacleAt-oldProgress)/Math.max(.001,player.progress-oldProgress),0,1);
+        const impactX=oldX+(player.x-oldX)*ratio;
+        if (oldProgress<=obstacleAt+1.1&&player.progress>=obstacleAt-1.1&&Math.abs(impactX-obstacleX)<1.55) {
           player.hull = Math.max(0, player.hull - 15);
           player.lastHazard = rockIndex;
           player.stunUntil = now + 850;
+          break;
         }
       }
       if (Math.abs(player.x) > 8.9 && now > player.wallAt) {
         player.hull = Math.max(0, player.hull - 10);
         player.wallAt = now + 1500;
       }
-      const pickupIndex = Math.floor((player.progress - 35) / 75);
-      if (pickupIndex >= 0 && !player.picked.includes(pickupIndex)) {
-        const item = pickup(pickupIndex);
-        if (Math.abs(player.progress - item.progress) < speed * dt + 2.0 && Math.abs(player.x - item.x) < 1.8) {
+      const firstPickup=Math.max(0,Math.floor((oldProgress-35)/75));
+      const lastPickup=Math.floor((player.progress-35)/75);
+      for(let pickupIndex=firstPickup;pickupIndex<=lastPickup;pickupIndex++) if (!player.picked.includes(pickupIndex)) {
+        const item = pickup(pickupIndex),ratio=clamp((item.progress-oldProgress)/Math.max(.001,player.progress-oldProgress),0,1);
+        const pickupX=oldX+(player.x-oldX)*ratio;
+        if (oldProgress<=item.progress+2&&player.progress>=item.progress-2&&Math.abs(pickupX-item.x)<1.8) {
           player.picked.push(pickupIndex);
           if (player.picked.length > 100) player.picked.splice(0, player.picked.length - 100);
           player.healing[item.type]++;
@@ -247,13 +256,17 @@ export class DriftRaceRoom extends DurableObject {
       let push = 0;
       for (const boat of nearby) {
         const age = clamp((now-boat.tick)/1000,0,1.2);
-        const speed = 7+Math.min(8,boat.progress/1800)+(boat.paddle?2.4:0);
+        const current=.55*Math.sin(boat.progress/85)+.35*Math.cos(boat.progress/173+boat.x*.55);
+        const sideCurrent=.34*Math.sin(boat.progress/119+boat.x*.42);
+        const speed = clamp(7+Math.min(8,boat.progress/1800)+current+(boat.paddle?2.4:0)-(boat.brake?3.5:0),2.7,18);
         const progress = boat.progress + speed*age;
-        const x = clamp(boat.x + boat.steer*3.2*age,-9.5,9.5);
+        const x = clamp(boat.x + (boat.steer*3.2+sideCurrent)*age,-9.5,9.5);
         if (Math.abs(player.progress-progress)>2.2 || Math.abs(player.x-x)>1.7) continue;
-        push += Math.sign(player.x-x) || (player.id<boat.id?-1:1);
+        const side=Math.sign(player.x-x)||(player.id<boat.id?-1:1);
+        player.x=clamp(x+side*1.72,-9.5,9.5);
+        push += side;
       }
-      player.x = clamp(player.x+clamp(push,-1,1)*2.2*dt,-9.5,9.5);
+      if(push)player.x=clamp(player.x+clamp(push,-1,1)*Math.max(1.2,3.8*dt),-9.5,9.5);
     }
   }
 
