@@ -6,7 +6,7 @@ const el=<T extends HTMLElement>(id:string)=>document.getElementById(id) as T;
 const canvas=el<HTMLCanvasElement>('race-canvas');
 const intro=el('intro'), view=el('race-view'), join=el<HTMLButtonElement>('join'), signIn=el<HTMLAnchorElement>('sign-in');
 const status=el('status'), result=el('result');
-let receivedAt=performance.now(), visualX:number|null=null, hudAt=0, controlBusy=false;
+let receivedAt=performance.now(), visualX:number|null=null, visualProgress=0, lastFrame=0, paddlePower=0, lean=0, hudAt=0, controlBusy=false;
 let state:Race|null=null, inRace=false, steer=0, paddle=false, firstPerson=false, busy=false, frame=0, lastControl='';
 let renderView:ReturnType<typeof createRiverView>|null=null;
 
@@ -20,22 +20,55 @@ function acceptRace(next:Race){if(!state||next.day!==state.day||next.at>=(state.
 function showRace(){ intro.hidden=true;view.hidden=false;result.hidden=true;inRace=true; }
 function showResult(message:string){ inRace=false;view.hidden=true;result.hidden=false;el('result-copy').textContent=message; }
 function colorFor(type:string){return type==='bottle'?'common':type==='cheesecake'?'rare':'uncommon';}
+const wake:{x:number;y:number;offset:number;power:number}[]=[];
+const remotePositions=new Map<string,{x:number;progress:number}>();
 function paint(){
   if(!state||!renderView)return;
-  const now=performance.now(), age=Math.min(.55,(now-receivedAt)/1000), source=state.player;
-  const predictedX=Math.max(-9.5,Math.min(9.5,source.x+steer*3.2*age));
-  visualX=visualX===null?predictedX:visualX+(predictedX-visualX)*.28;
-  const p={...source,x:visualX,progress:source.progress+(7+Math.min(8,source.progress/1800)+(paddle?2.4:0))*age,steer,paddle}, width=1000, height=700, center=width/2;
+  const now=performance.now(), source=state.player;
+  const dt=Math.min(.05,Math.max(0,(now-lastFrame)/1000));
+  lastFrame=now;
+  const age=Math.min(.7,(now-receivedAt)/1000);
+  const speed=7+Math.min(8,source.progress/1800);
+  paddlePower+=(Number(paddle)-paddlePower)*(1-Math.exp(-6.3*dt));
+  lean+=(steer*.24-lean)*(1-Math.exp(-12.6*dt));
+  const targetProgress=source.progress+(speed+(source.paddle?2.4:0))*age;
+  if(visualX===null||Math.abs(visualProgress-targetProgress)>20){
+    visualX=source.x;
+    visualProgress=targetProgress;
+  }
+  const targetX=source.x+source.steer*3.2*age;
+  const desiredX=visualX+steer*3.2*dt;
+  const correction=Math.max(-1.6,Math.min(1.6,(targetX-visualX)*2));
+  visualX=Math.max(-9.5,Math.min(9.5,desiredX+correction*dt));
+  const progressCorrection=Math.max(-speed*.85,Math.min(6,(targetProgress-visualProgress)*3));
+  visualProgress+=(speed+paddlePower*2.4+progressCorrection)*dt;
+  const p={...source,x:visualX,progress:visualProgress}, width=1000, height=700, center=width/2;
+  const offset=p.progress*11;
+  const tail=wake.at(-1);
+  if(!tail||offset-tail.offset>6){
+    wake.push({x:center+p.x*30,y:500,offset,power:paddlePower});
+    if(wake.length>34)wake.shift();
+  }
   const visibleRocks=state.rocks.filter(item=>item.progress>=p.progress-15&&item.progress<=p.progress+95).slice(0,12);
   const pickups=state.items.filter(item=>item.progress>=p.progress-10&&item.progress<=p.progress+110).slice(0,16);
-  const canoes=state.others.filter(other=>other.alive&&Math.abs(other.progress-p.progress)<120).slice(0,6).map((other,i)=>({
-    x:center+other.x*30,y:500-(other.progress-p.progress)*11,hue:(other.id.charCodeAt(0)*31+i*47)%360,
-  }));
+  const visibleBoats=state.others.filter(other=>other.alive&&Math.abs(other.progress-p.progress)<120)
+    .sort((a,b)=>Math.abs(a.progress-p.progress)-Math.abs(b.progress-p.progress)).slice(0,6);
+  for(const id of remotePositions.keys())if(!visibleBoats.some(boat=>boat.id===id))remotePositions.delete(id);
+  const canoes=visibleBoats.map(other=>{
+    const targetX=other.x+other.steer*3.2*age;
+    const targetProgress=other.progress+(7+Math.min(8,other.progress/1800)+(other.paddle?2.4:0))*age;
+    const position=remotePositions.get(other.id)??{x:targetX,progress:targetProgress};
+    const blend=1-Math.exp(-12*dt);
+    position.x+=(targetX-position.x)*blend;
+    position.progress+=(targetProgress-position.progress)*blend;
+    remotePositions.set(other.id,position);
+    return {x:center+position.x*30,y:500-(position.progress-p.progress)*11,hue:(other.id.charCodeAt(0)*31)%360};
+  });
   const rocks=visibleRocks.map(item=>({x:center+item.x*30,y:500-(item.progress-p.progress)*11,r:24+(item.id%3)*5,tilt:item.id*.71}));
   const treasures=pickups.map(item=>({x:center+item.x*30,y:500-(item.progress-p.progress)*11,rarity:colorFor(item.type)}));
-  renderView.render({width,height,left:0,right:width,offset:p.progress*11,waterPhase:now/16,lean:p.steer*.09,paddle:p.paddle?1:0,
+  renderView.render({width,height,left:0,right:width,offset,waterPhase:offset,lean,paddle:paddlePower,
     player:{x:center+p.x*30,y:500},bend:(y:number)=>Math.sin((y-p.progress*11)*.006)*18+Math.sin((y-p.progress*11)*.013)*7,
-    firstPerson,rocks,canoes,treasures,wake:[]});
+    firstPerson,rocks,canoes,treasures,wake});
   if(now-hudAt<160)return;hudAt=now;
   el('hull-value').textContent=String(Math.round(p.hull));
   el<HTMLMeterElement>('hull-meter').value=p.hull;
@@ -90,7 +123,7 @@ join.addEventListener('click',async()=>{
   if(busy)return;busy=true;join.disabled=true;join.textContent='Joining river…';
   try{
     state=await api<Race>('/api/competition/join',{method:'POST',body:'{}'});
-    receivedAt=performance.now();visualX=null;showRace();status.textContent='Your race is live. Keep steering; idle boats drift toward the river edge.';
+    receivedAt=performance.now();lastFrame=receivedAt;visualX=null;wake.length=0;remotePositions.clear();showRace();status.textContent='Your race is live. Keep steering; idle boats drift toward the river edge.';
     paint();void sendControl(true);frame=window.setTimeout(refresh,250);
   }catch(error){status.textContent=(error as Error).message;join.textContent='Enter race · 10 tokens';}
   finally{busy=false;join.disabled=false;}
