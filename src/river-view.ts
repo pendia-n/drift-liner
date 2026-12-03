@@ -188,9 +188,9 @@ export function createRiverView(canvas: HTMLCanvasElement) {
   branchShape.lineTo(side*Math.sin(u*Math.PI*.72)*(.32+.20*(i%2)),.65-u*.95);
  }
  branchShape.quadraticCurveTo(.12,.52,0,.65);
- const pine=new T.ShapeGeometry(branchShape,8);
+ const pine=new T.LatheGeometry([new T.Vector2(0,-.55),new T.Vector2(.32,-.49),new T.Vector2(.43,-.25),new T.Vector2(.30,-.10),new T.Vector2(.34,.05),new T.Vector2(.20,.22),new T.Vector2(.19,.34),new T.Vector2(0,.70)],12);
  const trees=new T.InstancedMesh(pine,material('#ffffff'),840);
- const leaves=new T.InstancedMesh(new T.SphereGeometry(1,12,8),material('#ffffff'),840);
+ const leaves=new T.InstancedMesh(new T.SphereGeometry(1,24,16),material('#ffffff'),840);
  leaves.frustumCulled=false;scene.add(leaves);
  const brushwood=new T.InstancedMesh(new T.DodecahedronGeometry(1,0),material('#ffffff'),110);
  brushwood.frustumCulled=false;scene.add(brushwood);
@@ -242,10 +242,10 @@ export function createRiverView(canvas: HTMLCanvasElement) {
     for(let s=0;s<2;s++){
      const side=s?1:-1, edge=center+half*side, world=y-offset;
      const beach=2.2+Math.sin(world*.013+s*1.6)*.92+Math.cos(world*.031)*.28;
-     const rise=.8+Math.sin(world*.006+s*2)*.49;
+     const rise=2.1+Math.sin(world*.006+s*2)*1.25+Math.cos(world*.021+s)*.38;
      sand[s].data.set([edge,surface+.022,z,edge+side*beach,surface+.12,z],i*6);
      banks[s].data.set([edge+side*beach,surface+.12,z,edge+side*(beach+2.25),surface+rise,z],i*6);
-     lawn[s].data.set([edge+side*(beach+2.25),surface+rise,z,edge+side*55,surface+rise+.9,z],i*6);
+     lawn[s].data.set([edge+side*(beach+2.25),surface+rise,z,edge+side*55,surface+rise+3.4+Math.sin(world*.009+s)*1.4,z],i*6);
     }
    }
    for(const {geo,uv} of strips){
@@ -271,7 +271,7 @@ export function createRiverView(canvas: HTMLCanvasElement) {
      const taper=1-tier*.15,spread=height*.19*taper;
      const branchY=Y(y)+1.5+height*(.18+tier*.145);
      matrix(trees,n,x+Math.cos(angle)*spread,branchY,z+Math.sin(angle)*spread,
-       spruce?height*.62*taper:0,spruce?height*.43:0,1,-.28,angle);
+       spruce?height*.22*taper:0,spruce?height*.21:0,spruce?height*.22*taper:0,-.12,angle);
      const crown=height*(.15+(j%3)*.035);
      matrix(leaves,n,x+Math.cos(angle)*height*.23*taper,Y(y)+1.6+height*(.25+tier*.115),z+Math.sin(angle)*height*.23*taper,
        spruce?0:crown*1.4,spruce?0:crown*.78,spruce?0:crown,0,angle);
