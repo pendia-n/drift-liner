@@ -44,6 +44,17 @@ export function createRiverView(canvas: HTMLCanvasElement) {
  resize.observe(canvas);
  window.addEventListener('resize',resizeRenderer,{passive:true});
  resizeRenderer();
+ function hasVisibleScenePixels() {
+  const gl=renderer.getContext(),pixel=new Uint8Array(4),w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
+  if(!w||!h)return false;
+  // The river occupies the middle and lower view. A clear-color-only frame
+  // means the 2D river must remain visible as the fallback.
+  for(const [x,y] of [[.5,.52],[.42,.42],[.58,.42],[.5,.32],[.36,.5],[.64,.5]]){
+   gl.readPixels(Math.floor(w*x),Math.floor(h*y),1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+   if(Math.abs(pixel[0]-190)>12||Math.abs(pixel[1]-214)>12||Math.abs(pixel[2]-209)>12)return true;
+  }
+  return false;
+ }
  const material=(color:string,roughness=.85)=>new T.MeshStandardMaterial({color,roughness,flatShading:false,side:T.DoubleSide});
  function landTexture(colors:string[]) {
   const size=256, tile=document.createElement('canvas');
@@ -240,7 +251,7 @@ export function createRiverView(canvas: HTMLCanvasElement) {
  const step=34;
  const grassBlade=new T.Shape();grassBlade.moveTo(-.22,0);grassBlade.quadraticCurveTo(-.30,.38,-.16,.60);grassBlade.quadraticCurveTo(-.10,.28,-.04,.04);grassBlade.quadraticCurveTo(.04,.62,.17,.81);grassBlade.quadraticCurveTo(.10,.30,.15,.02);grassBlade.quadraticCurveTo(.30,.38,.43,.43);grassBlade.quadraticCurveTo(.26,.12,.27,0);grassBlade.closePath();
  const reeds=new T.InstancedMesh(new T.ShapeGeometry(grassBlade,5),material('#6d9650'),900);reeds.frustumCulled=false;scene.add(reeds);
- let initialized=false, terrainFrame=0;
+ let initialized=false, terrainFrame=0, visibleSceneDetected=false;
  trees.count=840;leaves.count=840;trunk.count=56;shades.count=56;brushwood.count=55;curls.count=50;
  function matrix(mesh:T.InstancedMesh,index:number,x:number,y:number,z:number,w:number,h:number,l:number,rx=0,ry=0) {
   dummy.position.set(x,y,z);dummy.scale.set(w,h,l);dummy.rotation.set(rx,ry,0);dummy.updateMatrix();mesh.setMatrixAt(index,dummy.matrix);
@@ -389,7 +400,9 @@ export function createRiverView(canvas: HTMLCanvasElement) {
    camera.position.y+=Math.cos(performance.now()*.071)*shake*.055;
    camera.lookAt(target);renderer.info.reset();renderer.render(scene,camera);
    // A clear-color-only frame must never hide the working 2D river renderer.
-   return renderer.info.render.calls>0;
+   if(renderer.info.render.calls===0)return false;
+   visibleSceneDetected ||= hasVisibleScenePixels();
+   return visibleSceneDetected;
   },
  };
 }

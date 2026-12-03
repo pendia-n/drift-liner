@@ -30,7 +30,8 @@
       </div>
     </section>
     <section class="race-view" id="race-view" hidden aria-label="Driftliner shared river race">
-      <canvas id="race-canvas" aria-label="Three dimensional shared river race. Use A and D or arrow keys to steer, Space to paddle, and down arrow to brake."></canvas>
+      <canvas id="race-fallback" aria-hidden="true" hidden></canvas>
+      <canvas id="race-canvas" aria-label="Shared river race. Use A and D or arrow keys to steer, Space to paddle, and down arrow to brake."></canvas>
       <div class="hud top-left"><small>HULL</small><strong><span id="hull-value">100</span>%</strong><meter id="hull-meter" min="0" max="100" value="100"></meter></div>
       <div class="hud top-center"><small>DOWNSTREAM</small><strong id="distance">0 m</strong></div>
       <div class="hud top-right"><small>IN THE RACE</small><strong id="alive-count">0 / 15,000</strong></div>
