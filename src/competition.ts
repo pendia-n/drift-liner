@@ -23,10 +23,10 @@ function showRace(){ intro.hidden=true;view.hidden=false;result.hidden=true;inRa
 function showResult(message:string){ inRace=false;view.hidden=true;result.hidden=false;el('result-copy').textContent=message; }
 function colorFor(type:string){return type==='bottle'?'common':type==='cheesecake'?'rare':'uncommon';}
 const riverCurrent=(progress:number,x:number)=>.55*Math.sin(progress/85)+.35*Math.cos(progress/173+x*.55);
-const speedAt=(progress:number,x:number,paddling:boolean,braking:boolean)=>Math.max(2.7,Math.min(18,7+Math.min(8,progress/1800)+riverCurrent(progress,x)+(paddling?2.4:0)-(braking?3.5:0)));
+const speedAt=(progress:number,x:number,paddling:boolean,braking:boolean)=>Math.max(2.7,Math.min(18,7+Math.min(8,progress/3200)+riverCurrent(progress,x)+(paddling?2.4:0)-(braking?2.7:0)));
 const wake:{x:number;y:number;offset:number;power:number}[]=[];
 const remotePositions=new Map<string,{x:number;progress:number}>();
-function paintFallback(player:Player,rocks:{x:number;y:number;r:number;tilt:number}[],canoes:{x:number;y:number;hue:number}[],treasures:{x:number;y:number;rarity:string}[],offset:number){
+function paintFallback(player:Player,rocks:{x:number;y:number;r:number;tilt:number}[],canoes:{x:number;y:number;hue:number}[],treasures:{x:number;y:number;rarity:string;kind:string}[],offset:number){
   const c=fallbackCtx,w=1000,h=700;c.clearRect(0,0,w,h);
   const sky=c.createLinearGradient(0,0,0,300);sky.addColorStop(0,'#a9c7bc');sky.addColorStop(1,'#d4d7b5');c.fillStyle=sky;c.fillRect(0,0,w,h);
   for(let layer=0;layer<3;layer++){c.fillStyle=['#8caa9c','#759887','#668878'][layer];c.beginPath();c.moveTo(0,270+layer*34);for(let x=0;x<=w;x+=35)c.lineTo(x,245+layer*32+Math.sin(x*.012+layer*1.7)*25+Math.cos(x*.023)*12);c.lineTo(w,390);c.lineTo(0,390);c.closePath();c.fill();}
@@ -36,12 +36,16 @@ function paintFallback(player:Player,rocks:{x:number;y:number;r:number;tilt:numb
   for(let i=0;i<42;i++){const y=315+((i*37+offset*3)%365),span=18+(y-300)*.62,x=((i*137)%1000);c.strokeStyle=i%4?'#d8efcf66':'#eff0cf99';c.lineWidth=i%4?1:2;c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+span*.4,y-3,x+span,y+1);c.stroke();}
   for(let i=0;i<34;i++){const y=300+((i*51+offset*1.7)%350),side=i%2?1:-1,x=side<0?Math.max(14,330-y*.46+(i*29%95)):Math.min(986,670+y*.46-(i*29%95)),size=9+(i*7%16);c.fillStyle='#315f4d';c.beginPath();c.ellipse(x,y+size*.7,size*.65,size*.24,0,0,Math.PI*2);c.fill();c.fillStyle=['#4f785d','#628b67','#78976c'][i%3];c.beginPath();c.arc(x,y,size,0,Math.PI*2);c.fill();c.fillStyle='#b3c58a';c.beginPath();c.arc(x-size*.25,y-size*.25,size*.38,0,Math.PI*2);c.fill();}
   for(const rock of rocks){const x=500+(rock.x-500)*.58,y=Math.max(305,Math.min(690,rock.y));c.fillStyle='#153f4d88';c.beginPath();c.ellipse(x,y+8,rock.r*1.25,rock.r*.6,0,0,Math.PI*2);c.fill();c.fillStyle='#8c9d8e';c.beginPath();c.moveTo(x-rock.r,y);c.lineTo(x-rock.r*.6,y-rock.r*.7);c.lineTo(x+rock.r*.3,y-rock.r*.9);c.lineTo(x+rock.r,y-rock.r*.2);c.lineTo(x+rock.r*.6,y+rock.r*.4);c.closePath();c.fill();}
-  for(const item of treasures){const x=500+(item.x-500)*.58,y=item.y;c.save();c.translate(x,y);c.rotate(Math.PI/4);c.fillStyle=item.rarity==='legendary'?'#ffd36d':'#83d8d1';c.fillRect(-7,-7,14,14);c.restore();}
+  for(const item of treasures){
+    const x=500+(item.x-500)*.58;
+    c.font='25px system-ui';c.textAlign='center';
+    c.fillText(item.kind==='bottle'?'🧴':item.kind==='yogurt'?'🥛':'🍰',x,item.y);
+  }
   for(const boat of canoes){const x=500+(boat.x-500)*.58,y=boat.y;c.save();c.translate(x,y);c.fillStyle=`hsl(${boat.hue} 42% 42%)`;c.beginPath();c.moveTo(-17,-18);c.quadraticCurveTo(0,30,17,-18);c.quadraticCurveTo(0,-8,-17,-18);c.fill();c.restore();}
   const px=Math.max(150,Math.min(850,500+(player.x-500)*.58));c.save();c.translate(px,592);c.fillStyle='#132e3b66';c.beginPath();c.ellipse(0,8,35,13,0,0,Math.PI*2);c.fill();c.fillStyle='#9d522d';c.beginPath();c.moveTo(-20,-26);c.quadraticCurveTo(-31,8,0,37);c.quadraticCurveTo(31,8,20,-26);c.quadraticCurveTo(0,-9,-20,-26);c.fill();c.strokeStyle='#f2cc83';c.lineWidth=4;c.beginPath();c.moveTo(-18,-23);c.quadraticCurveTo(0,-10,18,-23);c.stroke();c.fillStyle='#30283c';c.beginPath();c.ellipse(0,-8,10,19,0,0,Math.PI*2);c.fill();c.fillStyle='#e5b381';c.beginPath();c.arc(0,-31,8,0,Math.PI*2);c.fill();c.fillStyle='#70442d';c.fillRect(-10,-40,20,5);c.restore();
 }
 function paint(){
-  if(!state||!renderView)return;
+  if(!state)return;
   const now=performance.now(), source=state.player;
   const dt=Math.min(.05,Math.max(0,(now-lastFrame)/1000));
   lastFrame=now;
@@ -57,12 +61,12 @@ function paint(){
     visualX=source.x;
     visualProgress=targetProgress;
   }
-  const targetX=source.x+source.steer*3.2*age;
-  const desiredX=visualX+(steer*3.2+.34*Math.sin(visualProgress/119+visualX*.42))*dt;
+  const targetX=source.x+source.steer*4.8*age;
+  const desiredX=visualX+(steer*4.8+.34*Math.sin(visualProgress/119+visualX*.42))*dt;
   const correction=Math.max(-1.6,Math.min(1.6,(targetX-visualX)*2));
   visualX=Math.max(-9.5,Math.min(9.5,desiredX+correction*dt));
   const progressCorrection=Math.max(-speed*.85,Math.min(6,(targetProgress-visualProgress)*3));
-  const smoothSpeed=Math.max(2.7,Math.min(18,7+Math.min(8,visualProgress/1800)+riverCurrent(visualProgress,visualX)+paddlePower*2.4-brakePower*3.5));
+  const smoothSpeed=Math.max(2.7,Math.min(18,7+Math.min(8,visualProgress/3200)+riverCurrent(visualProgress,visualX)+paddlePower*2.4-brakePower*2.7));
   visualProgress+=(smoothSpeed+progressCorrection)*dt;
   const p={...source,x:visualX,progress:visualProgress}, width=1000, height=700, center=width/2;
   const offset=p.progress*11;
@@ -77,7 +81,7 @@ function paint(){
     .sort((a,b)=>Math.abs(a.progress-p.progress)-Math.abs(b.progress-p.progress)).slice(0,6);
   for(const id of remotePositions.keys())if(!visibleBoats.some(boat=>boat.id===id))remotePositions.delete(id);
   const canoes=visibleBoats.map(other=>{
-    const targetX=other.x+other.steer*3.2*age;
+    const targetX=other.x+other.steer*4.8*age;
     const targetProgress=other.progress+speedAt(other.progress,other.x,other.paddle,other.brake)*age;
     const position=remotePositions.get(other.id)??{x:targetX,progress:targetProgress};
     const blend=1-Math.exp(-12*dt);
@@ -87,11 +91,13 @@ function paint(){
     return {x:center+position.x*30,y:500-(position.progress-p.progress)*11,hue:(other.id.charCodeAt(0)*31)%360};
   });
   const rocks=visibleRocks.map(item=>({x:center+item.x*30,y:500-(item.progress-p.progress)*11,r:24+(item.id%3)*5,tilt:item.id*.71}));
-  const treasures=pickups.map(item=>({x:center+item.x*30,y:500-(item.progress-p.progress)*11,rarity:colorFor(item.type)}));
+  const treasures=pickups.map(item=>({x:center+item.x*30,y:500-(item.progress-p.progress)*11,rarity:colorFor(item.type),kind:item.type}));
+  if(!fallbackActive && renderView) try {
   const sceneDrawn=renderView.render({width,height,left:0,right:width,offset,waterPhase:offset,lean:lean+impactSide*.82*impact,impact,impactSide,paddle:paddlePower,
     player:{x:center+p.x*30,y:500},bend:(y:number)=>Math.sin((y-p.progress*11)*.006)*18+Math.sin((y-p.progress*11)*.013)*7,
     firstPerson,rocks,canoes,treasures,wake});
   if(!sceneDrawn)fallbackActive=true;
+  } catch {fallbackActive=true;}
   if(fallbackActive){fallbackCanvas.hidden=false;canvas.style.opacity='0';paintFallback(p,rocks,canoes,treasures,offset);}
   if(now-hudAt<160)return;hudAt=now;
   el('hull-value').textContent=String(Math.round(p.hull));
@@ -175,5 +181,5 @@ function resetClock(){
   el('reset-countdown').textContent=`Race closes in ${h}:${m}:${s} · next entry 00:05 UTC+3`;
 }
 function animate(){requestAnimationFrame(animate);if(inRace)paint();}
-try{renderView=createRiverView(canvas);requestAnimationFrame(animate);canvas.classList.add('visible');applyKeys();void profile();setInterval(resetClock,1000);setInterval(()=>{if(steer||paddle||brake)void sendControl(true);},2000);resetClock();}
-catch{status.textContent='This device cannot start the 3D river race. Try a browser with WebGL enabled.';join.disabled=true;}
+try{renderView=createRiverView(canvas);}catch{fallbackActive=true;}
+requestAnimationFrame(animate);canvas.classList.add('visible');applyKeys();void profile();setInterval(resetClock,1000);setInterval(()=>{if(steer||paddle||brake)void sendControl(true);},2000);resetClock();

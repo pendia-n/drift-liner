@@ -2,11 +2,11 @@ import { riverElevation, riverReach } from './river-reaches';
 import * as T from 'three';
 type Position = { x: number; y: number };
 type RiverView = {
- width: number; height: number; left: number; right: number; offset: number; waterPhase: number; lean: number; impact: number; impactSide: number; paddle: number;
+ width: number; height: number; left: number; right: number; offset: number; waterPhase: number; lean: number; impact?: number; impactSide?: number; paddle: number;
  player: Position; bend: (y: number) => number; firstPerson: boolean;
  rocks: (Position & { r: number; tilt: number })[];
  canoes: (Position & { hue: number })[];
- treasures: (Position & { rarity: string })[];
+ treasures: (Position & { rarity: string; kind?: string })[];
  wake: (Position & { offset: number; power: number })[];
 };
 
@@ -97,10 +97,10 @@ export function createRiverView(canvas: HTMLCanvasElement) {
     varying vec3 vSurface;
     varying vec2 vEdge;
     void main() {
-      vec2 p=vec2(vSurface.x,vSurface.z+clock*.79);
+      vec2 p=vec2(vSurface.x,vSurface.z+clock*.79+sin(vSurface.x*.39+clock*.13)*.75);
       float a=sin(dot(p,vec2(1.05,.72))+clock*.27);
       float b=sin(dot(p,vec2(-.43,1.97))+clock*.69);
-      float c=sin(dot(p,vec2(3.21,-.37))+clock*1.14);
+      float c=sin(dot(p,vec2(2.31,-.97))+clock*1.14);
       vec3 N=normalize(vec3(a*.095+b*.032+c*.017,1.0,b*.095+c*.04));
       vec3 sight=normalize(cameraPosition-vSurface);
       float grazing=pow(1.0-clamp(dot(N,sight),0.0,1.0),2.7);
@@ -248,6 +248,28 @@ export function createRiverView(canvas: HTMLCanvasElement) {
  const tokens=Array.from({length:16},()=>{
   const gem=new T.Mesh(tokenGeometry,new T.MeshStandardMaterial({color:'#88d7e5',metalness:.27,roughness:.26,emissive:'#103d47'}));scene.add(gem);return gem;
  });
+ const pickupMaps = Object.fromEntries(['bottle','yogurt','cheesecake'].map(kind=>{
+  const icon=document.createElement('canvas');icon.width=icon.height=96;
+  const c=icon.getContext('2d')!;
+  c.strokeStyle='#233f41';c.lineWidth=4;c.lineJoin='round';
+  if(kind==='bottle'){
+   c.fillStyle='#73d7bd';c.beginPath();c.moveTo(37,12);c.lineTo(59,12);c.lineTo(59,29);c.quadraticCurveTo(72,35,72,48);c.lineTo(72,80);c.quadraticCurveTo(48,90,24,80);c.lineTo(24,48);c.quadraticCurveTo(24,35,37,29);c.closePath();c.fill();c.stroke();
+   c.fillStyle='#f9de8e';c.fillRect(34,8,28,12);c.fillRect(27,50,42,16);
+  }else if(kind==='yogurt'){
+   c.fillStyle='#a5d6ef';c.beginPath();c.moveTo(19,30);c.lineTo(77,30);c.lineTo(66,81);c.quadraticCurveTo(48,88,30,81);c.closePath();c.fill();c.stroke();
+   c.fillStyle='#fff5dc';c.beginPath();c.ellipse(48,30,32,12,0,0,7);c.fill();c.stroke();
+   c.fillStyle='#8263a5';c.beginPath();c.arc(48,57,9,0,7);c.fill();
+  }else{
+   c.fillStyle='#fae1a1';c.beginPath();c.moveTo(11,51);c.lineTo(65,23);c.lineTo(85,36);c.lineTo(85,66);c.lineTo(11,81);c.closePath();c.fill();c.stroke();
+   c.fillStyle='#bd7341';c.beginPath();c.moveTo(13,72);c.lineTo(83,58);c.lineTo(83,65);c.lineTo(13,79);c.fill();
+   c.fillStyle='#d85e69';c.beginPath();c.arc(62,34,8,0,7);c.fill();
+  }
+  const map=new T.CanvasTexture(icon);map.colorSpace=T.SRGBColorSpace;return [kind,map];
+ }));
+ const pickupSprites=tokens.map(()=>{
+  const sprite=new T.Sprite(new T.SpriteMaterial({transparent:true,alphaTest:.1}));
+  sprite.scale.set(1.35,1.35,1);scene.add(sprite);return sprite;
+ });
  const step=34;
  const grassBlade=new T.Shape();grassBlade.moveTo(-.22,0);grassBlade.quadraticCurveTo(-.30,.38,-.16,.60);grassBlade.quadraticCurveTo(-.10,.28,-.04,.04);grassBlade.quadraticCurveTo(.04,.62,.17,.81);grassBlade.quadraticCurveTo(.10,.30,.15,.02);grassBlade.quadraticCurveTo(.30,.38,.43,.43);grassBlade.quadraticCurveTo(.26,.12,.27,0);grassBlade.closePath();
  const reeds=new T.InstancedMesh(new T.ShapeGeometry(grassBlade,5),material('#6d9650'),900);reeds.frustumCulled=false;scene.add(reeds);
@@ -387,15 +409,17 @@ export function createRiverView(canvas: HTMLCanvasElement) {
     mesh.scale.set(rock.r*unit,rock.r*unit*.65,rock.r*.078);
    });
    tokens.forEach((mesh,i)=>{
-    const item=input.treasures[i];mesh.visible=Boolean(item);
+    const item=input.treasures[i];const sprite=pickupSprites[i];
+    sprite.visible=Boolean(item?.kind);mesh.visible=Boolean(item&&!item.kind);
     if(!item)return;
     mesh.position.set(X(item.x,item.y),Y(item.y)+.52+Math.sin(moving+i)*.13,Z(item.y));mesh.rotation.y=moving+i;
+    if(item.kind){sprite.position.copy(mesh.position);sprite.material.map=pickupMaps[item.kind];sprite.material.needsUpdate=true;}
     mesh.material.color.set(item.rarity==='legendary'?'#ffcd72':item.rarity==='rare'?'#b6aae8':'#87d8d0');
    });
    eye.set(playerX,firstPerson?1.35:4.7,firstPerson?.24:7.25);
-   if(!initialized){camera.position.copy(eye);initialized=true;}else camera.position.lerp(eye,.27);
-   target.set(playerX+(bend(avatar.y-138)-bend(avatar.y))*unit*.28+input.impactSide*input.impact*.18,Y(avatar.y-138)+(firstPerson?.70:.07),firstPerson?-13:-11);
-   const shake=input.impact;
+   if(!initialized||firstPerson){camera.position.copy(eye);initialized=true;}else if(Math.abs(camera.position.x-eye.x)>.55 || Math.abs(camera.position.z-eye.z)>.1) camera.position.lerp(eye,.36);
+   target.set(playerX+(bend(avatar.y-138)-bend(avatar.y))*unit*.28+(input.impactSide ?? 0)*(input.impact ?? 0)*.18,Y(avatar.y-138)+(firstPerson?.70:.07),firstPerson?-13:-11);
+   const shake=input.impact ?? 0;
    camera.position.x+=Math.sin(performance.now()*.085)*shake*.13;
    camera.position.y+=Math.cos(performance.now()*.071)*shake*.055;
    camera.lookAt(target);renderer.info.reset();renderer.render(scene,camera);

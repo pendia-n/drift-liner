@@ -337,3 +337,9 @@
  .mast>button{max-width:100%;white-space:normal}
  .hud-top{column-gap:.33rem;row-gap:.3rem}
 }
+
+@media(pointer:coarse){
+ .hud-bottom{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:min(100%,390px);gap:5px}
+ .hud-btn{min-width:0;min-height:46px;padding:3px;white-space:normal}
+ .steer-hint{display:none}
+}

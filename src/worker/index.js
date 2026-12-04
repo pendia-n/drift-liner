@@ -213,8 +213,8 @@ export class DriftRaceRoom extends DurableObject {
       const oldProgress = player.progress, oldX = player.x;
       const current = .55*Math.sin(oldProgress/85)+.35*Math.cos(oldProgress/173+oldX*.55);
       const sideCurrent = .34*Math.sin(oldProgress/119+oldX*.42);
-      player.x = clamp(player.x + (player.steer*3.2+sideCurrent)*dt, -9.5, 9.5);
-      const speed = clamp(7 + Math.min(8, oldProgress / 1800) + current + (player.paddle ? 2.4 : 0) - (player.brake ? 3.5 : 0), 2.7, 18);
+      player.x = clamp(player.x + (player.steer*4.8+sideCurrent)*dt, -9.5, 9.5);
+      const speed = clamp(7 + Math.min(8, oldProgress / 3200) + current + (player.paddle ? 2.4 : 0) - (player.brake ? 2.7 : 0), 2.7, 18);
       player.progress += speed * dt;
       const firstRock = Math.max(0, Math.floor((oldProgress-22)/68));
       const lastRock = Math.floor((player.progress-22)/68);
@@ -264,9 +264,9 @@ export class DriftRaceRoom extends DurableObject {
         const age = clamp((now-boat.tick)/1000,0,1.2);
         const current=.55*Math.sin(boat.progress/85)+.35*Math.cos(boat.progress/173+boat.x*.55);
         const sideCurrent=.34*Math.sin(boat.progress/119+boat.x*.42);
-        const speed = clamp(7+Math.min(8,boat.progress/1800)+current+(boat.paddle?2.4:0)-(boat.brake?3.5:0),2.7,18);
+        const speed = clamp(7+Math.min(8,boat.progress/3200)+current+(boat.paddle?2.4:0)-(boat.brake?2.7:0),2.7,18);
         const progress = boat.progress + speed*age;
-        const x = clamp(boat.x + (boat.steer*3.2+sideCurrent)*age,-9.5,9.5);
+        const x = clamp(boat.x + (boat.steer*4.8+sideCurrent)*age,-9.5,9.5);
         if (Math.abs(player.progress-progress)>2.2 || Math.abs(player.x-x)>1.7) continue;
         const side=Math.sign(player.x-x)||(player.id<boat.id?-1:1), separation=1.22;
         const otherRow=this.sql.exec("SELECT data FROM race_boats WHERE id = ? AND alive = 1",boat.id).toArray()[0];
@@ -275,9 +275,9 @@ export class DriftRaceRoom extends DurableObject {
         const otherAge=clamp((now-other.tick)/1000,0,1.2);
         const otherCurrent=.55*Math.sin(other.progress/85)+.35*Math.cos(other.progress/173+other.x*.55);
         const otherSideCurrent=.34*Math.sin(other.progress/119+other.x*.42);
-        const otherSpeed=clamp(7+Math.min(8,other.progress/1800)+otherCurrent+(other.paddle?2.4:0)-(other.brake?3.5:0),2.7,18);
+        const otherSpeed=clamp(7+Math.min(8,other.progress/3200)+otherCurrent+(other.paddle?2.4:0)-(other.brake?2.7:0),2.7,18);
         const otherProgress=other.progress+otherSpeed*otherAge;
-        const otherX=clamp(other.x+(other.steer*3.2+otherSideCurrent)*otherAge,-9.5,9.5);
+        const otherX=clamp(other.x+(other.steer*4.8+otherSideCurrent)*otherAge,-9.5,9.5);
         player.x=clamp(x+side*separation,-9.5,9.5);
         other.x=clamp(otherX-side*separation,-9.5,9.5);
         player.progress=progress;
@@ -298,14 +298,16 @@ export class DriftRaceRoom extends DurableObject {
 
   async payMilestones(player) {
     const elapsed = Math.max(0, player.activeMs??0);
-    const reached = Math.min(230, Math.floor(elapsed / 300000));
-    while (player.paid < reached) {
-      const milestone = player.paid + 1;
+    const reached = Math.min(76, Math.floor(elapsed / 1800000));
+    player.rewardMilestone ??= 0;
+    while (player.rewardMilestone < reached) {
+      const milestone = player.rewardMilestone + 1;
       const response = await wallet(this.env, "/drift-reward", {
-        game: GAME, userId: player.id, runId: player.runId, milestone,
+        game: GAME, userId: player.id, runId: player.runId, milestone, cadence: "half-hour",
       });
       if (!response.ok) break;
-      player.paid++;
+      player.rewardMilestone = milestone;
+      player.paid += 3;
     }
   }
 
