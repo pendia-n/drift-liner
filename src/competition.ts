@@ -13,12 +13,22 @@ let state:Race|null=null, inRace=false, steer=0, paddle=false, brake=false, firs
 let renderView:ReturnType<typeof createRiverView>|null=null, fallbackActive=false;
 
 async function api<T>(url:string, init?:RequestInit):Promise<T>{
-  const response=await fetch(url,{...init,credentials:'same-origin',headers:{...(init?.headers||{}),...(init?.method==='POST'?{'Content-Type':'application/json'}:{})}});
+  const response=await fetch(url,{signal:AbortSignal.timeout(2500),...init,credentials:'same-origin',headers:{...(init?.headers||{}),...(init?.method==='POST'?{'Content-Type':'application/json'}:{})}});
   const data=await response.json().catch(()=>({error:'The race server did not respond.'}));
   if(!response.ok)throw new Error(data.error||'The race server did not respond.');
   return data as T;
 }
-function acceptRace(next:Race){if(!state||next.day!==state.day||next.at>=(state.at??0)){state=next;receivedAt=performance.now();}}
+function acceptRace(next:Race){
+  if(state && next.day===state.day && next.at<state.at)return;
+  state=next;
+  receivedAt=performance.now();
+  el('hull-value').textContent=String(Math.round(next.player.hull));
+  el<HTMLMeterElement>('hull-meter').value=next.player.hull;
+  if(inRace && next.gameOver){
+    window.clearTimeout(frame);
+    showResult(`Hull ${Math.round(next.player.hull)}%. You travelled ${Math.floor(next.player.progress)} m and earned ${next.player.paid} tokens. A new race opens at 00:05 UTC+3.`);
+  }
+}
 function showRace(){ intro.hidden=true;view.hidden=false;result.hidden=true;inRace=true; }
 function showResult(message:string){ inRace=false;view.hidden=true;result.hidden=false;el('result-copy').textContent=message; }
 function colorFor(type:string){return type==='bottle'?'common':type==='cheesecake'?'rare':'uncommon';}
@@ -61,13 +71,13 @@ function paint(){
     visualX=source.x;
     visualProgress=targetProgress;
   }
-  const targetX=source.x+source.steer*4.8*age;
+  const targetX=source.x+steer*4.8*age;
   const desiredX=visualX+(steer*4.8+.34*Math.sin(visualProgress/119+visualX*.42))*dt;
   const correction=Math.max(-1.6,Math.min(1.6,(targetX-visualX)*2));
   visualX=Math.max(-9.5,Math.min(9.5,desiredX+correction*dt));
   const progressCorrection=Math.max(-speed*.85,Math.min(6,(targetProgress-visualProgress)*3));
   const smoothSpeed=Math.max(2.7,Math.min(18,7+Math.min(8,visualProgress/3200)+riverCurrent(visualProgress,visualX)+paddlePower*2.4-brakePower*2.7));
-  visualProgress+=(smoothSpeed+progressCorrection)*dt;
+  visualProgress+=Math.max(smoothSpeed*.55,smoothSpeed+progressCorrection)*dt;
   const p={...source,x:visualX,progress:visualProgress}, width=1000, height=700, center=width/2;
   const offset=p.progress*11;
   const tail=wake.at(-1);
@@ -113,11 +123,11 @@ async function refresh(){
   if(!inRace)return;
   try{
     acceptRace(await api<Race>('/api/competition/state'));
-    if(state?.gameOver){showResult(`You travelled ${Math.floor(state.player.progress)} m and earned ${state.player.paid} tokens. A new race opens at 00:05 UTC+3.`);return;}
+    if(!inRace)return;
   }catch(error){status.textContent=(error as Error).message;}
   const population = state?.alive ?? 0;
-  const interval = population > 5000 ? 1800 : population > 1000 ? 950 : 420;
-  frame=window.setTimeout(refresh,interval+Math.random()*160);
+  const interval = population > 5000 ? 1100 : population > 1000 ? 650 : 250;
+  frame=window.setTimeout(refresh,interval+Math.random()*80);
 }
 async function sendControl(force=false){
   if(!inRace||controlBusy)return;
@@ -142,7 +152,7 @@ function applyKeys(){
   window.addEventListener('blur',()=>{steer=0;paddle=false;brake=false;void sendControl(true);});
   document.querySelectorAll<HTMLButtonElement>('[data-steer]').forEach(button=>{
     const direction=Number(button.dataset.steer) as -1|1;
-    const down=(event:Event)=>{event.preventDefault();steer=direction;void sendControl();};
+    const down=(event:PointerEvent)=>{event.preventDefault();(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);steer=direction;void sendControl();};
     const up=(event:Event)=>{event.preventDefault();if(steer===direction)steer=0;void sendControl();};
     button.addEventListener('pointerdown',down);button.addEventListener('pointerup',up);button.addEventListener('pointercancel',up);button.addEventListener('pointerleave',up);
   });

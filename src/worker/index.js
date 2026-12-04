@@ -136,7 +136,7 @@ export class DriftRaceRoom extends DurableObject {
       if (current) {
         state.players[userId] = current;
         if (closed) { current.alive = false; current.paddle = false; }
-        else this.advance(state, clamp((now-current.tick)/1000,0,1.2), now);
+        else this.advance(state, clamp((now-current.tick)/1000,0,2.4), now);
       }
       const path = url.pathname;
       let response;
@@ -183,7 +183,7 @@ export class DriftRaceRoom extends DurableObject {
           if (!input || ![-1, 0, 1].includes(input.steer) || typeof input.paddle !== "boolean" || typeof input.brake !== "boolean") {
             response = json({ error: "Invalid race controls." }, 400);
           } else if (!player.alive) {
-            response = json({ error: "Your race is over. Return after 00:05 UTC+3." }, 409);
+            response = json(this.snapshot(state, player));
           } else {
             player.steer = input.steer;
             player.paddle = input.paddle;
