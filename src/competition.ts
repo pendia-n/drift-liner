@@ -1,3 +1,5 @@
+// @ts-ignore Browser helper shared with the other Balagan games.
+import {activeCampaigns,drawCampaigns,campaignImage} from './world-campaigns.js';
 import { createRiverView } from './river-view';
 
 type Player = { id:string; username:string; x:number; progress:number; hull:number; alive:boolean; paddle:boolean; brake:boolean; steer:number; paid:number; bump?:{serial:number;kind:string;side:number}; healing:{bottle:number;cheesecake:number;yogurt:number} };
@@ -29,8 +31,10 @@ function acceptRace(next:Race){
     showResult(`Hull ${Math.round(next.player.hull)}%. You travelled ${Math.floor(next.player.progress)} m and earned ${next.player.paid} tokens. A new race opens at 00:05 UTC+3.`);
   }
 }
-function showRace(){ intro.hidden=true;view.hidden=false;result.hidden=true;inRace=true; }
-function showResult(message:string){ inRace=false;view.hidden=true;result.hidden=false;el('result-copy').textContent=message; }
+let raceAd:{image:HTMLImageElement;row:number;expires:number}|undefined;
+let adElapsed=0,adMark=0,adClock=0,adGeneration=0;
+function showRace(){ adElapsed=adMark=0;adClock=performance.now();adGeneration++;raceAd=undefined; intro.hidden=true;view.hidden=false;result.hidden=true;inRace=true; }
+function showResult(message:string){ adGeneration++;raceAd=undefined; inRace=false;view.hidden=true;result.hidden=false;el('result-copy').textContent=message; }
 function colorFor(type:string){return type==='bottle'?'common':type==='cheesecake'?'rare':'uncommon';}
 const riverCurrent=(progress:number,x:number)=>.55*Math.sin(progress/85)+.35*Math.cos(progress/173+x*.55);
 const speedAt=(progress:number,x:number,paddling:boolean,braking:boolean)=>Math.max(2.7,Math.min(18,7+Math.min(8,progress/3200)+riverCurrent(progress,x)+(paddling?2.4:0)-(braking?2.7:0)));
@@ -54,11 +58,25 @@ function paintFallback(player:Player,rocks:{x:number;y:number;r:number;tilt:numb
   for(const boat of canoes){const x=500+(boat.x-500)*.58,y=boat.y;c.save();c.translate(x,y);c.fillStyle=`hsl(${boat.hue} 42% 42%)`;c.beginPath();c.moveTo(-17,-18);c.quadraticCurveTo(0,30,17,-18);c.quadraticCurveTo(0,-8,-17,-18);c.fill();c.restore();}
   const px=Math.max(150,Math.min(850,500+(player.x-500)*.58));c.save();c.translate(px,592);c.fillStyle='#132e3b66';c.beginPath();c.ellipse(0,8,35,13,0,0,Math.PI*2);c.fill();c.fillStyle='#9d522d';c.beginPath();c.moveTo(-20,-26);c.quadraticCurveTo(-31,8,0,37);c.quadraticCurveTo(31,8,20,-26);c.quadraticCurveTo(0,-9,-20,-26);c.fill();c.strokeStyle='#f2cc83';c.lineWidth=4;c.beginPath();c.moveTo(-18,-23);c.quadraticCurveTo(0,-10,18,-23);c.stroke();c.fillStyle='#30283c';c.beginPath();c.ellipse(0,-8,10,19,0,0,Math.PI*2);c.fill();c.fillStyle='#e5b381';c.beginPath();c.arc(0,-31,8,0,Math.PI*2);c.fill();c.fillStyle='#70442d';c.fillRect(-10,-40,20,5);c.restore();
 }
+async function selectRaceAd(mark:number,generation:number){
+ const [campaign]=drawCampaigns(await activeCampaigns(),1);
+ if(!campaign)return;
+ const image=await campaignImage(campaign);
+ if(image&&inRace&&generation===adGeneration&&mark===adMark&&state){
+  raceAd={image,row:Math.floor(-(state.player.progress+34)*11/91),expires:(campaign.ends??0)*1000};
+ }
+}
+document.addEventListener('visibilitychange',()=>{adClock=performance.now();});
 function paint(){
   if(!state)return;
   const now=performance.now(), source=state.player;
   const dt=Math.min(.05,Math.max(0,(now-lastFrame)/1000));
   lastFrame=now;
+  if(inRace&&!document.hidden&&now-receivedAt<4000)adElapsed+=Math.min(250,now-adClock);
+  adClock=now;
+  const mark=Math.floor(adElapsed/600_000);
+  if(mark>adMark){adMark=mark;void selectRaceAd(mark,adGeneration);}
+
   if(source.bump&&source.bump.serial>lastBump){lastBump=source.bump.serial;impactAt=now;impactSide=source.bump.side;visualX=source.x;visualProgress=source.progress;}
   const impact=Math.max(0,1-(now-impactAt)/520);
   const age=Math.min(2.4,(now-receivedAt)/1000);
@@ -80,6 +98,7 @@ function paint(){
   visualProgress+=Math.max(smoothSpeed*.55,smoothSpeed+progressCorrection)*dt;
   const p={...source,x:visualX,progress:visualProgress}, width=1000, height=700, center=width/2;
   const offset=p.progress*11;
+  if(raceAd&&(p.progress>-raceAd.row*91/11+2||(raceAd.expires&&Date.now()>=raceAd.expires)))raceAd=undefined;
   const tail=wake.at(-1);
   if(!tail||offset-tail.offset>6){
     wake.push({x:center+p.x*30,y:500,offset,power:paddlePower});
@@ -105,7 +124,7 @@ function paint(){
   if(!fallbackActive && renderView) try {
   const sceneDrawn=renderView.render({width,height,left:0,right:width,offset,waterPhase:offset,lean:lean+impactSide*.82*impact,impact,impactSide,paddle:paddlePower,
     player:{x:center+p.x*30,y:500},bend:(y:number)=>Math.sin((y-p.progress*11)*.006)*18+Math.sin((y-p.progress*11)*.013)*7,
-    firstPerson,rocks,canoes,treasures,wake});
+    firstPerson,rocks,canoes,treasures,wake,treeAd:raceAd});
   if(!sceneDrawn)fallbackActive=true;
   } catch {fallbackActive=true;}
   if(fallbackActive){fallbackCanvas.hidden=false;canvas.style.opacity='0';paintFallback(p,rocks,canoes,treasures,offset);}

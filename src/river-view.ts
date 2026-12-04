@@ -2,6 +2,7 @@ import { riverElevation, riverReach } from './river-reaches';
 import * as T from 'three';
 type Position = { x: number; y: number };
 type RiverView = {
+ treeAd?: {image:HTMLImageElement;row:number};
  width: number; height: number; left: number; right: number; offset: number; waterPhase: number; lean: number; impact?: number; impactSide?: number; paddle: number;
  player: Position; bend: (y: number) => number; firstPerson: boolean;
  rocks: (Position & { r: number; tilt: number })[];
@@ -278,6 +279,11 @@ export function createRiverView(canvas: HTMLCanvasElement) {
  function matrix(mesh:T.InstancedMesh,index:number,x:number,y:number,z:number,w:number,h:number,l:number,rx=0,ry=0) {
   dummy.position.set(x,y,z);dummy.scale.set(w,h,l);dummy.rotation.set(rx,ry,0);dummy.updateMatrix();mesh.setMatrixAt(index,dummy.matrix);
  }
+ const sponsorMaterial=new T.MeshBasicMaterial({side:T.DoubleSide});
+ const sponsorPanel=new T.Mesh(new T.PlaneGeometry(1,1),sponsorMaterial);
+ sponsorPanel.visible=false;
+ scene.add(sponsorPanel);
+ let sponsorImage:HTMLImageElement|undefined;
  return {
   render(input:RiverView) {
    const {width,player:avatar,bend,offset,firstPerson}=input, unit=30/Math.max(500,width);
@@ -325,6 +331,14 @@ export function createRiverView(canvas: HTMLCanvasElement) {
    reeds.instanceMatrix.needsUpdate=true;if(reeds.instanceColor)reeds.instanceColor.needsUpdate=true;
    terrainFrame++;
    const phase=offset%210;
+   sponsorPanel.visible=false;
+   if(sponsorImage!==input.treeAd?.image){
+    sponsorMaterial.map?.dispose();
+    sponsorImage=input.treeAd?.image;
+    sponsorMaterial.map=sponsorImage?new T.Texture(sponsorImage):null;
+    if(sponsorMaterial.map){sponsorMaterial.map.colorSpace=T.SRGBColorSpace;sponsorMaterial.map.needsUpdate=true;}
+    sponsorMaterial.needsUpdate=true;
+   }
    const firstTreeRow=Math.floor((avatar.y-offset)/91)-13;
    for(let i=0;i<56;i++){
     const side=i%2?1:-1,slot=i%4,row=firstTreeRow+Math.floor(i/4),key=row*137+slot;
@@ -332,6 +346,12 @@ export function createRiverView(canvas: HTMLCanvasElement) {
     const x=bend(y)*unit+side*(half+4.8+(Math.sin(key*3.93+slot*.7)*.5+.5)*8.4);
     const z=Z(y), height=3.0+(Math.cos(key*2.83+slot)**2)*4.0;
     matrix(trunk,i,x,Y(y)+1.7,z,1,1,1);
+    if(input.treeAd?.row===row&&slot===0){
+     sponsorPanel.visible=true;
+     sponsorPanel.position.set(x+.45,Y(y)+2.25,z+.42);
+     sponsorPanel.rotation.y=.35;
+     sponsorPanel.scale.set(2.4,2.4*input.treeAd.image.height/input.treeAd.image.width,1);
+    }
     matrix(shades,i,x,Y(y)+1.05,z,6.4,6.4,1,-Math.PI/2,0);
     for(let j=0;j<15;j++){
      const n=i*15+j, spruce=Math.abs(key%5)<2;
