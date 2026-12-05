@@ -279,7 +279,7 @@ export function createRiverView(canvas: HTMLCanvasElement) {
  function matrix(mesh:T.InstancedMesh,index:number,x:number,y:number,z:number,w:number,h:number,l:number,rx=0,ry=0) {
   dummy.position.set(x,y,z);dummy.scale.set(w,h,l);dummy.rotation.set(rx,ry,0);dummy.updateMatrix();mesh.setMatrixAt(index,dummy.matrix);
  }
- const sponsorMaterial=new T.MeshBasicMaterial({side:T.DoubleSide,depthTest:false,depthWrite:false});
+ const sponsorMaterial=new T.MeshBasicMaterial({side:T.DoubleSide,depthTest:false,depthWrite:false,fog:false,toneMapped:false});
  const sponsorPanel=new T.Mesh(new T.PlaneGeometry(1,1),sponsorMaterial);
  sponsorPanel.visible=false;sponsorPanel.renderOrder=100;
  scene.add(sponsorPanel);
