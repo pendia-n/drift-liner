@@ -211,7 +211,7 @@ export class DriftRaceRoom extends DurableObject {
       const idle = now - player.lastInput;
       player.trailing=idle>30000?(player.trailing??0)+dt*4:Math.max(0,(player.trailing??0)-dt*2);
       if(player.trailing>12){player.hull=0;player.alive=false;continue;}
-      player.upstreamSeconds=upstreamSlip(player.upstreamSeconds??0,player.progress*11,player.paddle,dt);
+      player.upstreamSeconds=upstreamSlip(player.upstreamSeconds??0,player.progress*11-500,player.paddle,dt);
       if(player.upstreamSeconds>=4){player.hull=0;player.alive=false;player.paddle=false;continue;}
       const oldProgress = player.progress, oldX = player.x;
       const current = .55*Math.sin(oldProgress/85)+.35*Math.cos(oldProgress/173+oldX*.55);

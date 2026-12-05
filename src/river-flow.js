@@ -23,7 +23,7 @@ export function riverReach(position) {
 export const isUpstream = position => riverReach(position).name === 'Upstream';
 export function raceSpeed(progress,x,paddle,brake){
  const current=.55*Math.sin(progress/85)+.35*Math.cos(progress/173+x*.55);
- if(isUpstream(progress*11))return paddle?Math.max(3,5+current): -2.4;
+ if(isUpstream(progress*11-500))return paddle?Math.max(3,5+current): -2.4;
  return Math.max(2.7,Math.min(18,7+Math.min(8,progress/3200)+current+(paddle?2.4:0)-(brake?2.7:0)));
 }
 export function upstreamSlip(previous,position,paddle,dt){return isUpstream(position)&&!paddle?previous+dt:0;}
