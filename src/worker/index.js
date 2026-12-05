@@ -1,3 +1,4 @@
+import {raceSpeed,upstreamSlip} from '../river-flow.js';
 import { DurableObject } from "cloudflare:workers";
 
 const GAME = "drift-liner";
@@ -210,11 +211,13 @@ export class DriftRaceRoom extends DurableObject {
       const idle = now - player.lastInput;
       player.trailing=idle>30000?(player.trailing??0)+dt*4:Math.max(0,(player.trailing??0)-dt*2);
       if(player.trailing>12){player.hull=0;player.alive=false;continue;}
+      player.upstreamSeconds=upstreamSlip(player.upstreamSeconds??0,player.progress*11,player.paddle,dt);
+      if(player.upstreamSeconds>=4){player.hull=0;player.alive=false;player.paddle=false;continue;}
       const oldProgress = player.progress, oldX = player.x;
       const current = .55*Math.sin(oldProgress/85)+.35*Math.cos(oldProgress/173+oldX*.55);
       const sideCurrent = .34*Math.sin(oldProgress/119+oldX*.42);
       player.x = clamp(player.x + (player.steer*4.8+sideCurrent)*dt, -9.5, 9.5);
-      const speed = clamp(7 + Math.min(8, oldProgress / 3200) + current + (player.paddle ? 2.4 : 0) - (player.brake ? 2.7 : 0), 2.7, 18);
+      const speed = raceSpeed(oldProgress,oldX,player.paddle,player.brake);
       player.progress += speed * dt;
       const firstRock = Math.max(0, Math.floor((oldProgress-22)/68));
       const lastRock = Math.floor((player.progress-22)/68);
@@ -264,7 +267,7 @@ export class DriftRaceRoom extends DurableObject {
         const age = clamp((now-boat.tick)/1000,0,1.2);
         const current=.55*Math.sin(boat.progress/85)+.35*Math.cos(boat.progress/173+boat.x*.55);
         const sideCurrent=.34*Math.sin(boat.progress/119+boat.x*.42);
-        const speed = clamp(7+Math.min(8,boat.progress/3200)+current+(boat.paddle?2.4:0)-(boat.brake?2.7:0),2.7,18);
+        const speed = raceSpeed(boat.progress,boat.x,boat.paddle,boat.brake);
         const progress = boat.progress + speed*age;
         const x = clamp(boat.x + (boat.steer*4.8+sideCurrent)*age,-9.5,9.5);
         if (Math.abs(player.progress-progress)>2.2 || Math.abs(player.x-x)>1.7) continue;

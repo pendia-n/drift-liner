@@ -1,3 +1,5 @@
+// @ts-ignore Shared Worker movement rules.
+import {raceSpeed} from './river-flow.js';
 // @ts-ignore Browser helper shared with the other Balagan games.
 import {activeCampaigns,drawCampaigns,campaignImage} from './world-campaigns.js';
 import { createRiverView } from './river-view';
@@ -37,7 +39,7 @@ function showRace(){ adElapsed=adMark=0;adClock=performance.now();adGeneration++
 function showResult(message:string){ adGeneration++;raceAd=undefined; inRace=false;view.hidden=true;result.hidden=false;el('result-copy').textContent=message; }
 function colorFor(type:string){return type==='bottle'?'common':type==='cheesecake'?'rare':'uncommon';}
 const riverCurrent=(progress:number,x:number)=>.55*Math.sin(progress/85)+.35*Math.cos(progress/173+x*.55);
-const speedAt=(progress:number,x:number,paddling:boolean,braking:boolean)=>Math.max(2.7,Math.min(18,7+Math.min(8,progress/3200)+riverCurrent(progress,x)+(paddling?2.4:0)-(braking?2.7:0)));
+const speedAt=(progress:number,x:number,paddling:boolean,braking:boolean)=>raceSpeed(progress,x,paddling,braking);
 const wake:{x:number;y:number;offset:number;power:number}[]=[];
 const remotePositions=new Map<string,{x:number;progress:number}>();
 function paintFallback(player:Player,rocks:{x:number;y:number;r:number;tilt:number}[],canoes:{x:number;y:number;hue:number}[],treasures:{x:number;y:number;rarity:string;kind:string}[],offset:number){
@@ -93,9 +95,9 @@ function paint(){
   const desiredX=visualX+(steer*4.8+.34*Math.sin(visualProgress/119+visualX*.42))*dt;
   const correction=Math.max(-1.6,Math.min(1.6,(targetX-visualX)*2));
   visualX=Math.max(-9.5,Math.min(9.5,desiredX+correction*dt));
-  const progressCorrection=Math.max(-speed*.85,Math.min(6,(targetProgress-visualProgress)*3));
-  const smoothSpeed=Math.max(2.7,Math.min(18,7+Math.min(8,visualProgress/3200)+riverCurrent(visualProgress,visualX)+paddlePower*2.4-brakePower*2.7));
-  visualProgress+=Math.max(smoothSpeed*.55,smoothSpeed+progressCorrection)*dt;
+  const progressCorrection=Math.max(-2,Math.min(2,(targetProgress-visualProgress)*3));
+  const smoothSpeed=speedAt(visualProgress,visualX,paddle,brake);
+  visualProgress+=(smoothSpeed+progressCorrection)*dt;
   const p={...source,x:visualX,progress:visualProgress}, width=1000, height=700, center=width/2;
   const offset=p.progress*11;
   if(raceAd&&(p.progress>-raceAd.row*91/11+2||(raceAd.expires&&Date.now()>=raceAd.expires)))raceAd=undefined;
@@ -159,10 +161,10 @@ async function sendControl(force=false){
 }
 function applyKeys(){
   const key=(event:KeyboardEvent,down:boolean)=>{
-    if(['ArrowLeft','ArrowRight','ArrowDown',' ','a','A','d','D','s','S'].includes(event.key))event.preventDefault();
+    if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' ','a','A','d','D','w','W','s','S'].includes(event.key))event.preventDefault();
     if(event.key==='ArrowLeft'||event.key==='a'||event.key==='A')steer=down?-1:(steer===-1?0:steer);
     if(event.key==='ArrowRight'||event.key==='d'||event.key==='D')steer=down?1:(steer===1?0:steer);
-    if(event.key===' ')paddle=down;
+    if(event.key===' '||event.key==='ArrowUp'||event.key==='w'||event.key==='W')paddle=down;
     if(event.key==='ArrowDown'||event.key==='s'||event.key==='S')brake=down;
     void sendControl();
   };

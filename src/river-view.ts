@@ -279,9 +279,9 @@ export function createRiverView(canvas: HTMLCanvasElement) {
  function matrix(mesh:T.InstancedMesh,index:number,x:number,y:number,z:number,w:number,h:number,l:number,rx=0,ry=0) {
   dummy.position.set(x,y,z);dummy.scale.set(w,h,l);dummy.rotation.set(rx,ry,0);dummy.updateMatrix();mesh.setMatrixAt(index,dummy.matrix);
  }
- const sponsorMaterial=new T.MeshBasicMaterial({side:T.DoubleSide});
+ const sponsorMaterial=new T.MeshBasicMaterial({side:T.DoubleSide,depthTest:false,depthWrite:false});
  const sponsorPanel=new T.Mesh(new T.PlaneGeometry(1,1),sponsorMaterial);
- sponsorPanel.visible=false;
+ sponsorPanel.visible=false;sponsorPanel.renderOrder=100;
  scene.add(sponsorPanel);
  let sponsorImage:HTMLImageElement|undefined;
  return {
@@ -348,9 +348,9 @@ export function createRiverView(canvas: HTMLCanvasElement) {
     matrix(trunk,i,x,Y(y)+1.7,z,1,1,1);
     if(input.treeAd?.row===row&&slot===0){
      sponsorPanel.visible=true;
-     sponsorPanel.position.set(x+.45,Y(y)+2.25,z+.42);
-     sponsorPanel.rotation.y=.35;
-     sponsorPanel.scale.set(2.4,2.4*input.treeAd.image.height/input.treeAd.image.width,1);
+     sponsorPanel.position.set(bend(y)*unit,Y(y)+13,z);
+     sponsorPanel.quaternion.copy(camera.quaternion);
+     sponsorPanel.scale.set(6,6*input.treeAd.image.height/input.treeAd.image.width,1);
     }
     matrix(shades,i,x,Y(y)+1.05,z,6.4,6.4,1,-Math.PI/2,0);
     for(let j=0;j<15;j++){

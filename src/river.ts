@@ -1,6 +1,8 @@
 // @ts-ignore Shared ad inventory helper.
 import {activeCampaigns,drawCampaigns,campaignImage} from './world-campaigns.js';
 import { riverReach } from './river-reaches';
+// @ts-ignore Shared upstream rules.
+import {upstreamSlip} from './river-flow.js';
 import { createRiverView } from './river-view';
 /**
  * Driftline Game Engine
@@ -318,6 +320,7 @@ export class DriftlineGame {
   private rng = mulberry32(this.riverSeed);
   private worldOffset = 0;
   private waterPhase = 0;
+  private upstreamSeconds = 0;
   private current = 0;
   private currentTarget = 0;
   private nextCurrent = Date.now() + 5000;
@@ -669,7 +672,9 @@ export class DriftlineGame {
     const reach=riverReach(this.worldOffset-this.playerY);
     const surge = Math.max(0,reach.flow) * (.65+.35*Math.sin(this.worldOffset/105)**2);
     this.rapid += (surge - this.rapid)*.015;
-    const paddling=this.keys.has('Space') || now<this.paddleUntil;
+    const paddling=this.keys.has('Space') || this.keys.has('ArrowUp') || this.keys.has('KeyW') || now<this.paddleUntil;
+    this.upstreamSeconds=upstreamSlip(this.upstreamSeconds,this.worldOffset-this.playerY,paddling,1/60);
+    if(this.upstreamSeconds>=4){this.damage(100);this.resetRun();this.addFeed('Swept downstream — your run ended. Paddle through upstream sections.');return;}
     this.paddlePower += ((paddling?1:0)-this.paddlePower)*.10;
     this.boatLean += (Math.max(-.5,Math.min(.5,(this.targetX-this.playerX)*.021 + this.current*.1))-this.boatLean)*.19;
     this.playerX = Math.max(this.riverLeft + 17, Math.min(this.riverRight - 17, this.playerX + (this.targetX - this.playerX) * .093 + this.current * 1.25));
@@ -680,7 +685,8 @@ export class DriftlineGame {
     const difficulty=1-Math.exp(-this.distance/650);
     const base=DRIFT_SPEED+difficulty*1.25+this.rapid*(.8+difficulty*1.85)
       +Math.min(0,reach.flow)*1.6+this.paddlePower*(reach.flow<0?2.45:1.25);
-    const targetFlow = now<this.scrapeUntil ? base*.53 : base;
+    const movingBase=reach.name==='Upstream'?(paddling?Math.max(1.2,base*.65):-1.1):base;
+    const targetFlow = now<this.scrapeUntil ? movingBase*.53 : movingBase;
     this.flow += (targetFlow-this.flow)*.11;
     const flow=this.flow;
     this.distance += flow*.095;
@@ -839,7 +845,7 @@ export class DriftlineGame {
     this.integrity=100;
     this.damage(0);
     this.adMilestone=0;this.treeAd=undefined;this.distance=this.worldOffset=this.waterPhase=this.rapid=this.current=this.currentTarget=0;
-    this.flow=DRIFT_SPEED;this.scrapeUntil=0;
+    this.upstreamSeconds=0;this.flow=DRIFT_SPEED;this.scrapeUntil=0;
     this.playerX=this.targetX=this.w*.5;this.playerY=this.targetY=this.h*.6;
     this.wake=[];this.rocks=[];this.treasures=[];this.floaters=[];this.ripples=[];
     this.riverSeed=(this.riverSeed+1)>>>0;this.rng=mulberry32(this.riverSeed);
