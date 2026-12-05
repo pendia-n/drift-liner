@@ -1,3 +1,5 @@
+// @ts-ignore Shared ad inventory helper.
+import {activeCampaigns,drawCampaigns,campaignImage} from './world-campaigns.js';
 import { riverReach } from './river-reaches';
 import { createRiverView } from './river-view';
 /**
@@ -295,6 +297,14 @@ export class DriftlineGame {
   private targetY = 0;
   private bobPhase = 0;
   private distance = 0;
+  private adMilestone=0;
+  private treeAd?:{image:HTMLImageElement;row:number;expires:number;passAt:number};
+  private async upcomingAd(milestone:number){
+    const [campaign]=drawCampaigns(await activeCampaigns(),1);if(!campaign)return;
+    const image=await campaignImage(campaign);if(!image||this.adMilestone!==milestone)return;
+    const ahead=100/.095;
+    this.treeAd={image,row:Math.round((this.playerY-this.worldOffset-ahead)/91),expires:(campaign.ends??0)*1000,passAt:this.worldOffset+ahead};
+  }
 
   // World
   private treasures: Treasure[] = [];
@@ -674,6 +684,9 @@ export class DriftlineGame {
     this.flow += (targetFlow-this.flow)*.11;
     const flow=this.flow;
     this.distance += flow*.095;
+    const milestone=Math.floor(this.distance/1000);
+    if(milestone>this.adMilestone){this.adMilestone=milestone;void this.upcomingAd(milestone);}
+    if(this.treeAd&&(this.worldOffset>this.treeAd.passAt+100||this.treeAd.expires&&Date.now()>=this.treeAd.expires))this.treeAd=undefined;
     this.worldOffset += flow;
     this.waterPhase += Math.max(.05,flow) + reach.flow*2.7;
     const tail=this.wake[this.wake.length-1];
@@ -825,7 +838,7 @@ export class DriftlineGame {
     this.addFeed('Canoe damaged. A new run has started.');
     this.integrity=100;
     this.damage(0);
-    this.distance=this.worldOffset=this.waterPhase=this.rapid=this.current=this.currentTarget=0;
+    this.adMilestone=0;this.treeAd=undefined;this.distance=this.worldOffset=this.waterPhase=this.rapid=this.current=this.currentTarget=0;
     this.flow=DRIFT_SPEED;this.scrapeUntil=0;
     this.playerX=this.targetX=this.w*.5;this.playerY=this.targetY=this.h*.6;
     this.wake=[];this.rocks=[];this.treasures=[];this.floaters=[];this.ripples=[];
@@ -841,7 +854,7 @@ export class DriftlineGame {
           width:this.w,height:this.h,left:this.riverLeft,right:this.riverRight,offset:this.worldOffset,waterPhase:this.waterPhase,
           lean:this.boatLean,paddle:this.paddlePower,player:{x:this.playerX,y:this.playerY},
           bend:y=>this.bend(y),firstPerson:this.firstPerson,
-          rocks:this.rocks,canoes:this.floaters,treasures:this.treasures,wake:this.wake,
+          rocks:this.rocks,canoes:this.floaters,treasures:this.treasures,wake:this.wake,treeAd:this.treeAd,
         });
         if(drewScene)return;
       } catch {
